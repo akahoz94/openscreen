@@ -127,6 +127,18 @@ describe("mediaLinksRegistry", () => {
 			const resolved = await findMediaLinksByFingerprint(tempDir, screenPath);
 			expect(resolved?.webcamVideoPath).toBe(webcamPath);
 		});
+
+		it("keeps the mic sidecar link through the registry round-trip", async () => {
+			const screenPath = path.join(tempDir, "recording-7.mp4");
+			const micPath = path.join(tempDir, "recording-7-mic.m4a");
+			await writeFileOfSize(screenPath, 5000, "s");
+			await writeFileOfSize(micPath, 2000, "m");
+
+			await registerMediaLinks(tempDir, screenPath, { micAudioPath: micPath });
+
+			const resolved = await findMediaLinksByFingerprint(tempDir, screenPath);
+			expect(resolved?.micAudioPath).toBe(micPath);
+		});
 	});
 
 	describe("resolution via fingerprint (moved/imported-elsewhere)", () => {

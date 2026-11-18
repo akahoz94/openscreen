@@ -1612,6 +1612,7 @@ async function registerRecordingMediaLinks(
 	options: {
 		webcamVideoPath?: string;
 		webcamOffsetMs?: number;
+		micAudioPath?: string;
 		cursorCaptureMode?: CursorCaptureMode;
 	},
 ) {
@@ -1623,6 +1624,7 @@ async function registerRecordingMediaLinks(
 			.catch(() => false);
 		await registerMediaLinks(DEFAULT_RECORDINGS_DIR, screenVideoPath, {
 			...(options.webcamVideoPath ? { webcamVideoPath: options.webcamVideoPath } : {}),
+			...(options.micAudioPath ? { micAudioPath: options.micAudioPath } : {}),
 			...(options.webcamVideoPath && Number.isFinite(options.webcamOffsetMs)
 				? { webcamOffsetMs: options.webcamOffsetMs }
 				: {}),
@@ -2087,6 +2089,7 @@ async function resolveMediaLinksForVideo(videoPath: string): Promise<{
 		// recording predates the registry, or if its sidecar doesn't travel with it.
 		await registerMediaLinks(DEFAULT_RECORDINGS_DIR, videoPath, {
 			...(session?.webcamVideoPath ? { webcamVideoPath: session.webcamVideoPath } : {}),
+			...(session?.micAudioPath ? { micAudioPath: session.micAudioPath } : {}),
 			...(session?.webcamVideoPath && Number.isFinite(session.webcamOffsetMs)
 				? { webcamOffsetMs: session.webcamOffsetMs }
 				: {}),
@@ -2108,7 +2111,7 @@ async function resolveMediaLinksForVideo(videoPath: string): Promise<{
 
 	try {
 		const links = await findMediaLinksByFingerprint(DEFAULT_RECORDINGS_DIR, videoPath);
-		if (links?.webcamVideoPath || links?.cursorTelemetryPath) {
+		if (links?.webcamVideoPath || links?.micAudioPath || links?.cursorTelemetryPath) {
 			let webcamVideoPath = links.webcamVideoPath;
 			if (webcamVideoPath && !isPathAllowed(webcamVideoPath)) {
 				webcamVideoPath =
@@ -2116,6 +2119,7 @@ async function resolveMediaLinksForVideo(videoPath: string): Promise<{
 			}
 			return {
 				...(webcamVideoPath ? { webcamVideoPath, webcamOffsetMs: links.webcamOffsetMs ?? 0 } : {}),
+				...(links.micAudioPath ? { micAudioPath: links.micAudioPath } : {}),
 				...(links.cursorTelemetryPath ? { cursorTelemetryPath: links.cursorTelemetryPath } : {}),
 				resolvedVia: "fingerprint",
 			};
@@ -4241,7 +4245,11 @@ export function registerIpcHandlers(
 				`${path.parse(screenVideoPath).name}${RECORDING_SESSION_SUFFIX}`,
 			);
 			await fs.writeFile(sessionManifestPath, JSON.stringify(session, null, 2), "utf-8");
-			await registerRecordingMediaLinks(screenVideoPath, { webcamVideoPath, cursorCaptureMode });
+			await registerRecordingMediaLinks(screenVideoPath, {
+				webcamVideoPath,
+				micAudioPath,
+				cursorCaptureMode,
+			});
 
 			return {
 				success: true,
