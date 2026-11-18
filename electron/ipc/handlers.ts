@@ -3402,7 +3402,7 @@ export function registerIpcHandlers(
 				);
 				const micSidecarPath = path.join(
 					RECORDINGS_DIR,
-					`${RECORDING_FILE_PREFIX}${recordingId}-mic.mp4`,
+					`${RECORDING_FILE_PREFIX}${recordingId}-mic.m4a`,
 				);
 				const sourceDisplay =
 					request.source.type === "display" && typeof request.source.displayId === "number"

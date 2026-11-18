@@ -434,6 +434,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 						installedAsset = true;
 					}
 				}
+				// The mic sidecar (handlers.ts `micSidecarPath`) carries the raw
+				// microphone from takes that recorded both sources — the mixed track
+				// baked their balance in, so this file is the only way to rebalance
+				// the voice afterwards. Import it as an audio asset and anchor its
+				// track at 0: the sidecar shares the take's timeline clock, so zero
+				// is the only placement that stays in sync with the video. Non-fatal:
+				// a failed attach leaves the file next to the take for a manual
+				// "Add audio track" import.
+				if (camera.success && camera.micAudioPath && addedAsset.kind === "video") {
+					const micAsset = await get().addAudioAsset(camera.micAudioPath, "Microphone");
+					if (micAsset) await get().addAudioTrack(micAsset.id, 0, { kind: "voiceover" });
+				}
 				// success:false just means no camera was found for this asset —
 				// the normal case for a plain imported video. Nothing to surface.
 			} catch (err) {
