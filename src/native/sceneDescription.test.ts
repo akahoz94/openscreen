@@ -1192,31 +1192,44 @@ describe("buildSceneDescription.cropByClip", () => {
 describe("buildSceneDescription.audio", () => {
 	// The editor claims "what you hear is what you export". That only holds while this
 	// payload carries nothing the preview cannot reproduce on the raw source file it
-	// plays — which is a linear gain, and nothing else. These tests exist so a future
-	// stage with state (a filter, a compressor), one measured over the assembled
-	// programme (a loudness normaliser), or one expressed in timeline time (a sync
-	// offset — this shipped once and was removed) cannot be added here unnoticed.
+	// plays — which is a linear gain plus the duck that lowers a bed under the voice,
+	// and nothing else. These tests exist so a future stage with state (a filter, a
+	// compressor), one measured over the assembled programme (a loudness normaliser),
+	// or one expressed in timeline time (a sync offset — this shipped once and was
+	// removed) cannot be added here unnoticed.
 	it("carries the authored gain through to the native payload", () => {
 		const doc = makeDoc({ legacyEditor: { audioGainDb: 4.5 } });
-		expect(buildSceneDescription(doc).audio).toEqual({ gainDb: 4.5 });
+		expect(buildSceneDescription(doc).audio).toEqual({ gainDb: 4.5, ducking: true });
 	});
 
 	it("defaults to a no-op for a project that predates the control", () => {
-		expect(buildSceneDescription(makeDoc()).audio).toEqual({ gainDb: 0 });
+		expect(buildSceneDescription(makeDoc()).audio).toEqual({ gainDb: 0, ducking: true });
 	});
 
-	it("exposes only the gain", () => {
+	it("states the ducking switch even when it is off", () => {
+		// The compositor reads a missing field as "duck", so an off switch that saved
+		// nothing would come back on. It has to travel as an explicit false.
+		const doc = makeDoc({ legacyEditor: { audioDucking: false } });
+		expect(buildSceneDescription(doc).audio).toEqual({ gainDb: 0, ducking: false });
+	});
+
+	it("exposes only the gain and the duck", () => {
 		// Guards the parity contract itself, not a value: an extra key here means the
 		// export applies something the preview does not.
-		expect(Object.keys(buildSceneDescription(makeDoc()).audio)).toEqual(["gainDb"]);
+		expect(Object.keys(buildSceneDescription(makeDoc()).audio).sort()).toEqual([
+			"ducking",
+			"gainDb",
+		]);
 	});
 
 	it("clamps to the range the slider offers, so the UI can always display it", () => {
 		expect(buildSceneDescription(makeDoc({ legacyEditor: { audioGainDb: -99 } })).audio).toEqual({
 			gainDb: -12,
+			ducking: true,
 		});
 		expect(buildSceneDescription(makeDoc({ legacyEditor: { audioGainDb: 99 } })).audio).toEqual({
 			gainDb: 12,
+			ducking: true,
 		});
 	});
 });

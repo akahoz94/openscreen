@@ -748,8 +748,14 @@ export const audioTrackSchema = endGteStart(
 		 *
 		 * Additive, so no schemaVersion bump: an older build drops the key on save and
 		 * plays the track at 1× again.
+		 *
+		 * ABSENT is not "off": a track that carries no value answers with its kind's
+		 * default (a voiceover take rides the picture, everything else does not), so a
+		 * project written before this switch existed keeps the behaviour it was edited
+		 * with. Only an explicit `false` — the user unticking the switch — puts a take
+		 * back on its own straight clock.
 		 */
-		followsSpeed: z.boolean().default(false),
+		followsSpeed: z.boolean().optional(),
 	}),
 	"endMs",
 	"startMs",

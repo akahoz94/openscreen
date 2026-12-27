@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "Seguir la velocidad de la imagen",
 		"defaultLabel": "Pista de audio",
 		"importFailed": "No se pudo añadir el audio",
 		"fadeOut": "Desvanecido",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Bajar la música bajo la voz",
 		"outputGain": "Ajuste de salida",
 		"muteRecording": "Silenciar la grabación",
 		"help": "Las voces se nivelan automáticamente a una sonoridad estándar. Ajusta el nivel de salida a partir de ahí; se aplica igual en la vista previa y en la exportación.",

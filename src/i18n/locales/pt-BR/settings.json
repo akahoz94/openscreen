@@ -269,6 +269,7 @@
 		"medium": "Média"
 	},
 	"audioTrack": {
+		"followsSpeed": "Seguir a velocidade da imagem",
 		"defaultLabel": "Faixa de áudio",
 		"importFailed": "Não foi possível adicionar o áudio",
 		"fadeOut": "Fade out",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Abaixar a música sob a voz",
 		"outputGain": "Nível de saída",
 		"muteRecording": "Silenciar a gravação",
 		"help": "As vozes são niveladas automaticamente a uma loudness padrão. Ajuste o nível de saída a partir daí; ele se aplica da mesma forma na prévia e na exportação.",

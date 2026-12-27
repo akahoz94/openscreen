@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "Theo tốc độ hình ảnh",
 		"defaultLabel": "Bản âm thanh",
 		"importFailed": "Không thể thêm âm thanh",
 		"fadeOut": "Mờ ra",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Giảm nhạc nền khi có giọng nói",
 		"outputGain": "Mức đầu ra",
 		"muteRecording": "Tắt tiếng bản ghi",
 		"help": "Giọng nói được tự động cân bằng về độ lớn tiêu chuẩn. Hãy điều chỉnh mức đầu ra từ đó; nó được áp dụng giống hệt nhau trong bản xem trước và khi xuất.",

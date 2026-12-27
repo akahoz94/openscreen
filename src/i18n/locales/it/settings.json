@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "Segui la velocità dell'immagine",
 		"defaultLabel": "Traccia audio",
 		"importFailed": "Impossibile aggiungere l’audio",
 		"fadeOut": "Dissolvenza in uscita",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Abbassa la musica sotto la voce",
 		"outputGain": "Livello di uscita",
 		"muteRecording": "Disattiva audio della registrazione",
 		"help": "Le voci vengono livellate automaticamente a un volume percepito standard. Regola il livello di uscita a partire da lì; si applica allo stesso modo nell’anteprima e nell’esportazione.",

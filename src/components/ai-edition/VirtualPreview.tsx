@@ -575,6 +575,12 @@ export function VirtualPreview({
 	useEffect(() => {
 		audioGainDbRef.current = settings.audioGainDb;
 	}, [settings.audioGainDb]);
+	// The ducker's switch, read in the rAF the same way the gain is: a ref so flipping it
+	// does not tear the audio routing down, and the next frame hears it.
+	const audioDuckingRef = useRef(settings.audioDucking);
+	useEffect(() => {
+		audioDuckingRef.current = settings.audioDucking;
+	}, [settings.audioDucking]);
 	const audioContextRef = useRef<AudioContext | null>(null);
 	const audioContextCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const audioSourceNodesRef = useRef(new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>());
@@ -1102,20 +1108,26 @@ export function VirtualPreview({
 				speedRegionsRef.current,
 			);
 			// Music ducking, heard live: one reading of the voice per frame (see MUSIC_DUCK).
+			// With the switch off the beds stay at their own level, exactly as the export
+			// leaves them — and the analyser is not even read.
 			const duck = musicDuckRef.current;
 			const now = performance.now();
 			const frameSec = Math.min(0.1, Math.max(0, (now - duck.tickAt) / 1000));
 			duck.tickAt = now;
 			const analyser = audioGraphRef.current?.analyser;
-			if (analyser && !v.paused) {
-				analyser.getFloatTimeDomainData(duck.reading);
-				let energy = 0;
-				for (const sample of duck.reading) energy += sample * sample;
-				if (10 * Math.log10(energy / duck.reading.length) > MUSIC_DUCK.thresholdDbfs) {
-					duck.voiceAt = now;
+			if (!audioDuckingRef.current) {
+				duck.db = 0;
+			} else {
+				if (analyser && !v.paused) {
+					analyser.getFloatTimeDomainData(duck.reading);
+					let energy = 0;
+					for (const sample of duck.reading) energy += sample * sample;
+					if (10 * Math.log10(energy / duck.reading.length) > MUSIC_DUCK.thresholdDbfs) {
+						duck.voiceAt = now;
+					}
 				}
+				duck.db = nextMusicDuckDb(duck.db, (now - duck.voiceAt) / 1000, frameSec);
 			}
-			duck.db = nextMusicDuckDb(duck.db, (now - duck.voiceAt) / 1000, frameSec);
 			for (const fragment of audioTracksRef.current) {
 				const el = audioTrackElsRef.current.get(fragment.id);
 				if (!el) continue;
@@ -1159,8 +1171,11 @@ export function VirtualPreview({
 				// A bed plays through a cut and ends early, on purpose. A looping voiceover
 				// keeps the bed's treatment — step 6 of #560 refuses that combination, and
 				// inventing semantics for it would be the worse answer.
+				// The switch decides first, the kind answers only when it is absent — the same
+				// rule the export builds its slices from, so a take unticked here walks the bed
+				// path there too. An explicit `false` is the user turning the ride off.
 				const takePieces =
-					track.followsSpeed || (track.kind === "voiceover" && !track.loop)
+					(track.followsSpeed ?? track.kind === "voiceover") && !track.loop
 						? takePiecesRef.current.get(trackGroupId(track))
 						: undefined;
 				const trackTarget = takePieces

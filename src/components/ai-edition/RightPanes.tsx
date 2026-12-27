@@ -3485,6 +3485,17 @@ export function AudioPane() {
 					onChange={(v) => void set({ recordingMuted: v })}
 				/>
 			</div>
+			<div className={styles.paneRow}>
+				<span className={styles.label}>{ts("audio.ducking")}</span>
+				<Toggle
+					checked={settings.audioDucking}
+					disabled={!hasDocument}
+					ariaLabel={ts("audio.ducking")}
+					// Off is a real answer, not a bypass: the export mixes every bed at its own
+					// level, and turning it back on re-mixes, so nothing is baked in.
+					onChange={(v) => void set({ audioDucking: v })}
+				/>
+			</div>
 			<button
 				type="button"
 				className={styles.secondaryBtn}
@@ -3653,6 +3664,20 @@ export function AudioTrackPane({ tl, onClose }: { tl: TimelineApi; onClose?: () 
 					// Fills the rest of the programme on the way on — see
 					// setAudioTrackLoop for why the toggle moves the edge for you.
 					onChange={(v) => void tl.setAudioTrackLoop(track.id, v)}
+				/>
+			</div>
+			<div className={styles.paneRow}>
+				<span className={styles.label}>{ts("audioTrack.followsSpeed")}</span>
+				<Toggle
+					// A track with no value answers with its kind's default: a voiceover take
+					// rides the picture already, a bed does not. Showing the raw `undefined`
+					// would leave the switch unticked above a take that moves with the cuts.
+					checked={track.followsSpeed ?? track.kind === "voiceover"}
+					ariaLabel={ts("audioTrack.followsSpeed")}
+					// A stem cut from the recording's clock rides the picture's speed regions
+					// while this is on; off plays it at its own speed, on the ruler. Ticking or
+					// unticking pins the answer, so the switch works both ways.
+					onChange={(v) => void tl.updateAudioTrack(track.id, { followsSpeed: v })}
 				/>
 			</div>
 			<button

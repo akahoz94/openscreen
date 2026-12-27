@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "Suivre la vitesse de l'image",
 		"defaultLabel": "Piste audio",
 		"importFailed": "Impossible d’ajouter l’audio",
 		"fadeOut": "Fondu de sortie",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Baisser la musique sous la voix",
 		"outputGain": "Niveau de sortie",
 		"muteRecording": "Couper le son de l'enregistrement",
 		"help": "Les voix sont automatiquement ramenées à une sonie standard. Ajustez le niveau de sortie à partir de là ; il s’applique à l’identique dans l’aperçu et à l’export.",

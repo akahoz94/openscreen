@@ -811,11 +811,32 @@ pub struct SceneCrop {
 ///
 /// The field carries `#[serde(default)]`: a payload from a build that predates it must
 /// degrade to "that stage is neutral", not fail the whole scene.
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SceneAudio {
     #[serde(default)]
     pub gain_db: f32,
+    /// Lower every bed while the voice is speaking. On unless the app says otherwise,
+    /// which is what this stage did before the flag existed: a scene written by an
+    /// older build still gets the ducking it was authored against.
+    #[serde(default = "audio_ducking_default")]
+    pub ducking: bool,
+}
+
+fn audio_ducking_default() -> bool {
+    true
+}
+
+// Written out rather than derived: `Default` on the struct would seed `ducking` as
+// `false`, so a caller that builds a scene in code would silently export unducked
+// while the same scene parsed from JSON ducks. One answer for both paths.
+impl Default for SceneAudio {
+    fn default() -> Self {
+        Self {
+            gain_db: 0.0,
+            ducking: audio_ducking_default(),
+        }
+    }
 }
 
 /// One imported audio track (issue #350) mixed over the assembled programme —

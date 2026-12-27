@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "Podążaj za prędkością obrazu",
 		"defaultLabel": "Ścieżka dźwiękowa",
 		"importFailed": "Nie udało się dodać dźwięku",
 		"fadeOut": "Zmniejszanie głośności",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Ścisz muzykę pod głosem",
 		"outputGain": "Poziom wyjściowy",
 		"muteRecording": "Wycisz nagranie",
 		"help": "Głosy są automatycznie wyrównywane do standardowej głośności. Dalej dostosuj poziom wyjściowy; działa on identycznie w podglądzie i w eksporcie.",

@@ -126,6 +126,9 @@ export interface EditorSettingsSnapshot {
 	audioGainDb: number;
 	/** The recording's own sound is left out of the preview and the export; added tracks play. */
 	recordingMuted: boolean;
+	/** Lower the beds while the voice is speaking. On by default: it is what this stage did
+	 *  before the switch existed. Off exports every track at its own level. */
+	audioDucking: boolean;
 	webcamBackgroundMode: WebcamBackgroundMode;
 	webcamWallpaper: string;
 	webcamBlurIntensity: number;
@@ -148,6 +151,9 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettingsSnapshot = {
 	webcamCropPan: DEFAULT_CROP_PAN,
 	audioGainDb: 0,
 	recordingMuted: false,
+	// Matches the compositor's own default for a scene that predates the flag: this stage
+	// ducked before it was optional, and a project saved before the switch keeps that.
+	audioDucking: true,
 	formatFollowCursor: null,
 };
 
@@ -182,6 +188,7 @@ interface LegacyShape {
 	webcamCropPan?: CropPan;
 	audioGainDb?: number;
 	recordingMuted?: boolean;
+	audioDucking?: boolean;
 	webcamBackgroundMode?: WebcamBackgroundMode;
 	webcamWallpaper?: string;
 	webcamBlurIntensity?: number;
@@ -331,6 +338,7 @@ export function getEditorSettings(doc: AxcutDocument | null | undefined): Editor
 			Math.max(-AUDIO_GAIN_DB_LIMIT, num(legacy?.audioGainDb, 0)),
 		),
 		recordingMuted: bool(legacy?.recordingMuted, DEFAULT_EDITOR_SETTINGS.recordingMuted),
+		audioDucking: bool(legacy?.audioDucking, DEFAULT_EDITOR_SETTINGS.audioDucking),
 		webcamBackgroundMode: isWebcamBackgroundMode(legacy?.webcamBackgroundMode)
 			? legacy.webcamBackgroundMode
 			: DEFAULT_EDITOR_SETTINGS.webcamBackgroundMode,
@@ -378,6 +386,7 @@ export interface EditorSettingsPatch {
 	webcamCropPan?: CropPan;
 	audioGainDb?: number;
 	recordingMuted?: boolean;
+	audioDucking?: boolean;
 	webcamBackgroundMode?: WebcamBackgroundMode;
 	webcamWallpaper?: string;
 	webcamBlurIntensity?: number;

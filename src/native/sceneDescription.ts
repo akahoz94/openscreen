@@ -572,6 +572,8 @@ export interface SceneDescription {
 	 */
 	audio: {
 		gainDb: number;
+		/** Lower the beds under the voice. The compositor ducks when this is absent. */
+		ducking: boolean;
 	};
 	/**
 	 * Timeline audio tracks (issue #350), mixed over the assembled programme by
@@ -998,10 +1000,18 @@ export function buildSceneDescription(
 		//
 		// Music deliberately keeps the branch below: a bed plays through a cut and ends
 		// early, because slicing it at every edit is a musical regression, and a bed has no
-		// words whose redness has to be true. A LOOPING voiceover keeps it too — step 6 of
+		// words whose redness has to be true. A LOOPING track keeps it too — step 6 of
 		// #560 refuses that combination outright, and inventing semantics for something
 		// about to be banned would be the worse answer.
-		if ((track.kind === "voiceover" || track.followsSpeed) && !track.loop) {
+		//
+		// The test is the TRACK'S OWN SWITCH first, its kind only as the fallback. It used
+		// to read "voiceover or follows speed", which made the switch one-way: the
+		// microphone stem is kind voiceover, so unticking "follow the picture's speed" on
+		// it changed nothing. An absent value still answers with the kind's default, so a
+		// project edited before the switch existed keeps #560's slicing; an explicit
+		// `false` is the user turning it off, which is the half the old test ignored.
+		const ridesPictureSpeed = track.followsSpeed ?? track.kind === "voiceover";
+		if (ridesPictureSpeed && !track.loop) {
 			const rawSpanSec = Math.max(0, track.endMs / 1000 - track.startMs / 1000);
 			// Unprobed assets have no real duration to cap with; the RAW span is how much
 			// file the take covers, which is the honest fallback once the cuts are taken out.
@@ -1653,6 +1663,9 @@ export function buildSceneDescription(
 		},
 		audio: {
 			gainDb: settings.audioGainDb,
+			// Always written, not only when false: the compositor reads a missing field as
+			// "duck", so the switch has to state its value for the off case to travel.
+			ducking: settings.audioDucking,
 		},
 		audioTracks,
 		...(clickSound ? { clickSound } : {}),

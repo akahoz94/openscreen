@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "跟隨畫面變速",
 		"defaultLabel": "音訊軌道",
 		"importFailed": "無法新增音訊",
 		"fadeOut": "淡出",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "人聲響起時壓低背景",
 		"outputGain": "輸出音量",
 		"muteRecording": "將錄影靜音",
 		"help": "人聲會自動統一到標準響度。在此基礎上調整輸出音量；它在預覽與匯出中的效果完全一致。",

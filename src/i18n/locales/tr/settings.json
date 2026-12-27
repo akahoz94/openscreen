@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "Görüntü hızını izle",
 		"defaultLabel": "Ses parçası",
 		"importFailed": "Ses eklenemedi",
 		"fadeOut": "Kararma",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Konuşma sırasında müziği kıs",
 		"outputGain": "Çıkış seviyesi",
 		"muteRecording": "Kaydın sesini kapat",
 		"help": "Sesler otomatik olarak standart bir ses yüksekliğine getirilir. Çıkış seviyesini buradan ayarlayın; önizlemede ve dışa aktarmada aynı şekilde uygulanır.",

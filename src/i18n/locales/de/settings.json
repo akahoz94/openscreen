@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "Bildgeschwindigkeit folgen",
 		"defaultLabel": "Audiospur",
 		"importFailed": "Audio konnte nicht hinzugefügt werden",
 		"fadeOut": "Ausblenden",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Musik unter der Stimme absenken",
 		"outputGain": "Ausgangspegel",
 		"muteRecording": "Aufnahme stummschalten",
 		"help": "Stimmen werden automatisch auf eine Standardlautheit gebracht. Passe den Ausgangspegel davon ausgehend an; er gilt in der Vorschau und im Export identisch.",

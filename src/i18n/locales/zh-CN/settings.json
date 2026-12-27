@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "跟随画面变速",
 		"defaultLabel": "音频轨道",
 		"importFailed": "无法添加音频",
 		"fadeOut": "淡出",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "人声响起时压低背景",
 		"outputGain": "输出电平",
 		"muteRecording": "静音录制音频",
 		"help": "人声会自动统一到标准响度。在此基础上调整输出电平；它在预览和导出中的效果完全一致。",

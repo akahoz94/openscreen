@@ -2114,7 +2114,15 @@ pub fn assemble_concatenated_pcm(
 /// Voiceovers go in first, because they are part of what the music ducks under: once they
 /// are summed, the programme IS the voice — the recording's own audio plus every take — and
 /// `duck_curve` reads it to lower each music bed while someone speaks.
-pub fn mix_external_tracks(mut programme: PlanarPcm, tracks: &[SceneAudioTrack]) -> PlanarPcm {
+///
+/// `ducking: false` overlays the beds at their own level, for a project that asked to hear
+/// the background at full level under the narration. The curve is not computed at all in
+/// that case, so the switch costs nothing when it is off.
+pub fn mix_external_tracks(
+    mut programme: PlanarPcm,
+    tracks: &[SceneAudioTrack],
+    ducking: bool,
+) -> PlanarPcm {
     if programme.first().map_or(true, Vec::is_empty) {
         return programme;
     }
@@ -2125,7 +2133,7 @@ pub fn mix_external_tracks(mut programme: PlanarPcm, tracks: &[SceneAudioTrack])
         overlay_external_track(&mut programme, track, &[]);
     }
     if !music.is_empty() {
-        let duck = duck_curve(&programme);
+        let duck = if ducking { duck_curve(&programme) } else { Vec::new() };
         for track in music {
             overlay_external_track(&mut programme, track, &duck);
         }
@@ -2931,7 +2939,7 @@ mod tests {
         }];
         // The empty window is skipped before any decode, so the programme is
         // untouched even though the path does not exist.
-        let out = mix_external_tracks(programme, &tracks);
+        let out = mix_external_tracks(programme, &tracks, true);
         assert_eq!(out[0], vec![0.4, 0.4]);
     }
 
@@ -2949,7 +2957,7 @@ mod tests {
             trim_end_sec: Some(3600.0),
             ..Default::default()
         }];
-        let out = mix_external_tracks(programme, &tracks);
+        let out = mix_external_tracks(programme, &tracks, true);
         assert_eq!(out[0], vec![0.4, 0.4]);
     }
 
@@ -3027,7 +3035,7 @@ mod tests {
         for gain_db in [-12.0f32, -6.0206, 0.0, 6.0206, 12.0] {
             let result = finish_audio(
                 planar(&[0.15, -0.15]),
-                SceneAudio { gain_db },
+                SceneAudio { gain_db, ..Default::default() },
             );
             let expected = 0.15 * 10.0f32.powf(gain_db / 20.0);
             assert!(
@@ -3043,11 +3051,11 @@ mod tests {
     fn out_of_range_gain_is_clamped_to_the_editor_bound() {
         // A hand-edited project, the AI edition agent, or a future UI change must not be
         // able to ask for a gain the slider cannot display.
-        let quiet = finish_audio(planar(&[0.5]), SceneAudio { gain_db: -99.0 });
+        let quiet = finish_audio(planar(&[0.5]), SceneAudio { gain_db: -99.0, ..Default::default() });
         let floor = 0.5 * 10.0f32.powf(-12.0 / 20.0);
         assert!((quiet[0][0] - floor).abs() < 1e-6);
 
-        let loud = finish_audio(planar(&[0.1]), SceneAudio { gain_db: 99.0 });
+        let loud = finish_audio(planar(&[0.1]), SceneAudio { gain_db: 99.0, ..Default::default() });
         let ceiling = 0.1 * 10.0f32.powf(12.0 / 20.0);
         assert!((loud[0][0] - ceiling).abs() < 1e-6);
     }
@@ -3307,7 +3315,7 @@ mod tests {
     #[test]
     fn a_signal_under_the_ceiling_leaves_finishing_untouched() {
         let pcm = sine(1.0);
-        let result = finish_audio(pcm.clone(), SceneAudio { gain_db: 0.0 });
+        let result = finish_audio(pcm.clone(), SceneAudio { gain_db: 0.0, ..Default::default() });
         assert_eq!(result, pcm, "the limiter must be transparent below its ceiling");
     }
 
@@ -3353,7 +3361,7 @@ mod tests {
             }
         }
         let len = pcm[0].len();
-        let result = finish_audio(pcm, SceneAudio { gain_db: 12.0 });
+        let result = finish_audio(pcm, SceneAudio { gain_db: 12.0, ..Default::default() });
         assert_eq!(result[0].len(), len);
         let peak = result.iter().flatten().fold(0.0f32, |peak, s| peak.max(s.abs()));
         assert!(peak <= LIMITER_CEILING * (1.0 + 1e-6), "peak {peak} over the ceiling");
@@ -3416,7 +3424,7 @@ mod tests {
             .map(|i| (PI / 2.0 * i as f32 + PI / 4.0).sin())
             .collect();
         assert!(plane.iter().all(|s| s.abs() <= LIMITER_CEILING), "the samples are all under");
-        let result = finish_audio(vec![plane.clone(), plane], SceneAudio { gain_db: 0.0 });
+        let result = finish_audio(vec![plane.clone(), plane], SceneAudio { gain_db: 0.0, ..Default::default() });
         // Away from the edges the samples are the tone's at 45°: its amplitude is theirs × √2.
         let amplitude = result[0][len / 4..3 * len / 4]
             .iter()
@@ -3539,7 +3547,7 @@ mod tests {
         assert!(hot > 1.0, "crests over full scale, like #1157's +4.9 dBTP: {hot:.2}");
         let unmade = limited_loudness(&recording, &true_peak_envelope(&recording), 1.0).unwrap();
 
-        let finished = finish_audio(recording, SceneAudio { gain_db: 0.0 });
+        let finished = finish_audio(recording, SceneAudio { gain_db: 0.0, ..Default::default() });
         let exported = through_aac(&finished, "clipped-export");
         let peak = true_peak_dbtp(&exported);
         assert!(peak <= -1.0, "true peak {peak:.2} dBTP, over −1");
@@ -3572,7 +3580,7 @@ mod tests {
         apply_gain_db(&mut recording, gain);
         assert!(true_peak_dbtp(&recording) > -1.0, "the plosives need limiting");
 
-        let finished = finish_audio(recording, SceneAudio { gain_db: 0.0 });
+        let finished = finish_audio(recording, SceneAudio { gain_db: 0.0, ..Default::default() });
         let exported = through_aac(&finished, "plosive-export");
         let loudness = loudness_of(&exported).unwrap();
         let peak = true_peak_dbtp(&exported);
@@ -3612,7 +3620,7 @@ mod tests {
         let single_peak = true_peak_envelope(&single).into_iter().fold(0.0f32, f32::max);
         assert!(single_peak > LIMITER_CEILING, "the fixture must reach past one pass");
 
-        let result = finish_audio(pcm, SceneAudio { gain_db: 0.0 });
+        let result = finish_audio(pcm, SceneAudio { gain_db: 0.0, ..Default::default() });
         let peak = true_peak_envelope(&result).into_iter().fold(0.0f32, f32::max);
         assert!(peak <= LIMITER_CEILING * 1.000_01, "{peak} over {LIMITER_CEILING}");
     }
@@ -3628,7 +3636,7 @@ mod tests {
         let envelope = true_peak_envelope(&pcm);
         let makeup = loudness_makeup(&pcm, &envelope);
         assert!(makeup <= 10.0f32.powf(LIMITER_MAX_MAKEUP_DB as f32 / 20.0) * 1.0001);
-        let result = finish_audio(pcm, SceneAudio { gain_db: 0.0 });
+        let result = finish_audio(pcm, SceneAudio { gain_db: 0.0, ..Default::default() });
         assert!(true_peak_envelope(&result).iter().all(|&p| p <= LIMITER_CEILING * 1.01));
     }
 
@@ -3695,6 +3703,47 @@ mod tests {
         assert!((ducked[0][24_000] - 0.5).abs() < 1e-6, "in the clear");
         let under = 0.5 * 10.0f32.powf(DUCK_DEPTH_DB / 20.0);
         assert!((ducked[0][72_000] - under).abs() < 1e-4, "under the voice: {}", ducked[0][72_000]);
+    }
+
+    #[test]
+    fn ducking_off_leaves_the_bed_at_its_own_level() {
+        // The switch exists so a project can be exported with the background untouched.
+        // Both renders share the same voice, so the difference between them is the dip
+        // and nothing else.
+        let dir = std::env::temp_dir();
+        let voice_path = dir.join(format!("openscreen-duck-voice-{}.wav", std::process::id()));
+        let bed_path = dir.join(format!("openscreen-duck-bed-{}.wav", std::process::id()));
+        write_wav(&voice_path, &tone_segments(&[(-20.0, 2.0)]));
+        write_wav(&bed_path, &vec![vec![0.5f32; 96_000]; 2]);
+        let tracks = vec![
+            SceneAudioTrack {
+                path: voice_path.to_string_lossy().into_owned(),
+                kind: SceneAudioTrackKind::Voiceover,
+                start_sec: 0.0,
+                trim_start_sec: 0.0,
+                trim_end_sec: Some(2.0),
+                ..Default::default()
+            },
+            SceneAudioTrack {
+                path: bed_path.to_string_lossy().into_owned(),
+                kind: SceneAudioTrackKind::Music,
+                start_sec: 0.0,
+                trim_start_sec: 0.0,
+                trim_end_sec: Some(2.0),
+                ..Default::default()
+            },
+        ];
+        let silent = vec![vec![0.0f32; 96_000]; 2];
+        let ducked = mix_external_tracks(silent.clone(), &tracks, true);
+        let flat = mix_external_tracks(silent, &tracks, false);
+        let _ = std::fs::remove_file(&voice_path);
+        let _ = std::fs::remove_file(&bed_path);
+        let dip = flat[0][48_000] - ducked[0][48_000];
+        let expected = 0.5 * (1.0 - 10.0f32.powf(DUCK_DEPTH_DB / 20.0));
+        assert!(
+            (dip - expected).abs() < 1e-3,
+            "switch off should give back {expected} of level, got {dip}"
+        );
     }
 
     #[test]

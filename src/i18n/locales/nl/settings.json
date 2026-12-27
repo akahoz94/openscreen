@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"followsSpeed": "Volg de snelheid van het beeld",
 		"defaultLabel": "Audiospoor",
 		"importFailed": "Kon de audio niet toevoegen",
 		"fadeOut": "Uitfaden",
@@ -392,6 +393,7 @@
 		}
 	},
 	"audio": {
+		"ducking": "Muziek dempen onder de stem",
 		"outputGain": "Uitvoerniveau",
 		"muteRecording": "Opname dempen",
 		"help": "Stemmen worden automatisch op een standaardvolume gebracht. Pas vanaf daar het uitvoerniveau aan. Het geldt identiek in het voorbeeld en in de export.",
