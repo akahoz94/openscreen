@@ -23,6 +23,9 @@
 		"openStudio": "스튜디오 열기: 녹화를 위한 편집기",
 		"openNotes": "노트 열기: 녹화 중 읽을 텍스트",
 		"openNotesPlaceholder": "여기에 메모를 입력하세요...",
+			"keystrokeOverlay": "키 표시",
+			"keystrokeOverlayTip": "녹화 중 누른 단축키를 화면 구석에 표시합니다. Ctrl+C, F5, 스페이스 같은 키가 나오고 타이핑은 나오지 않습니다. 왼쪽 아래인지 오른쪽 아래인지는 녹화 화면의 「배지 위치」에서 바꿉니다.",
+			"keystrokeOverlayUnavailableTip": "이 PC에서는 키가 녹화에 들어가지 않는다고 보장할 수 없어 꺼 두었습니다.",
 		"notesToolbar": {
 			"bold": "굵게",
 			"italic": "기울임꼴",

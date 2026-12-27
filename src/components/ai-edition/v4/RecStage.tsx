@@ -46,7 +46,7 @@ interface RecordingPrefsState {
 	autoZoomEnabled: boolean;
 	keystrokeOverlayEnabled: boolean;
 	keystrokeOverlayInVideo: boolean;
-	keystrokeBadgePlacement: "bottom-left" | "bottom-right";
+	keystrokeBadgePlacement: "top-left" | "top-right" | "bottom-left" | "bottom-right";
 }
 
 const DEFAULT_PREFS: RecordingPrefsState = {
@@ -674,12 +674,10 @@ export function RecStage({
 					{/* Where the badges sit. Always offered on Windows, even with the badges
 					    switched off: it is a "where" preference you want to set before a
 					    take, and hiding it behind the on/off pill meant nobody found it.
-					    Bottom, and one of the corners: every tool of this kind anchors them
-					    to the bottom edge (Keyviz "choose the side from the bottom",
-					    screenkey --position bottom), and the corners are the only part of
-					    the bottom edge the HUD does not cover. Keyviz defaults to centre
-					    and lets you move the strip; here it is a left/right choice so the
-					    row stays one button wide. */}
+					    Four corners: Keyviz lets you pick any of eight positions, but the
+					    middle of an edge is where the HUD bar lives here, so the corners
+					    are the ones that stay out of the way. Bottom-left is the default
+					    (Windows owns bottom-right with notifications and the tray). */}
 					{platform === "win32" ? (
 						<div className={styles.recRow}>
 							<div
@@ -690,24 +688,31 @@ export function RecStage({
 								{t("rec.keystrokePlacement")}
 							</div>
 							<Tooltip content={t("rec.keystrokePlacementTip")} side="top">
-								<button
-									type="button"
-									data-testid="rec-keystroke-placement-button"
-									className={styles.recToggleBtn}
+								<div
+									className="flex items-center gap-1"
+									role="group"
 									aria-labelledby={rowLabelId("keystrokeBadgePlacement")}
-									onClick={() =>
-										updatePrefs({
-											keystrokeBadgePlacement:
-												prefs.keystrokeBadgePlacement === "bottom-left"
-													? "bottom-right"
-													: "bottom-left",
-										})
-									}
 								>
-									{prefs.keystrokeBadgePlacement === "bottom-right"
-										? t("rec.keystrokePlacementRight")
-										: t("rec.keystrokePlacementLeft")}
-								</button>
+									{(
+										[
+											["top-left", t("rec.keystrokePlacementTopLeft")],
+											["top-right", t("rec.keystrokePlacementTopRight")],
+											["bottom-left", t("rec.keystrokePlacementLeft")],
+											["bottom-right", t("rec.keystrokePlacementRight")],
+										] as const
+									).map(([corner, label]) => (
+										<button
+											key={corner}
+											type="button"
+											data-testid={`rec-keystroke-placement-${corner}`}
+											className={`${styles.recToggleBtn}${prefs.keystrokeBadgePlacement === corner ? ` ${styles.on}` : ""}`}
+											aria-pressed={prefs.keystrokeBadgePlacement === corner}
+											onClick={() => updatePrefs({ keystrokeBadgePlacement: corner })}
+										>
+											{label}
+										</button>
+									))}
+								</div>
 							</Tooltip>
 						</div>
 					) : null}

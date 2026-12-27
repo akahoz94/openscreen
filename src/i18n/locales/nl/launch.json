@@ -23,6 +23,9 @@
 		"openStudio": "Studio openen: de editor voor je opnames",
 		"openNotes": "Notities openen: tekst om te lezen terwijl je opneemt",
 		"openNotesPlaceholder": "Maak hier notities…",
+			"keystrokeOverlay": "Toetsen tonen",
+			"keystrokeOverlayTip": "Zet de gebruikte sneltoetsen in een hoek van de opname: Ctrl+C, F5, spatie en zo; typen blijft buiten beeld. Welke hoek, stel je in bij 'Badgehoek' in het opnamescherm.",
+			"keystrokeOverlayUnavailableTip": "Op deze machine kan niet worden gegarandeerd dat de toetsen buiten de opname blijven, dus staat de schakelaar uit.",
 		"notesToolbar": {
 			"bold": "Vet",
 			"italic": "Cursief",

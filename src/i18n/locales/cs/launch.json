@@ -23,6 +23,9 @@
 		"openStudio": "Otevřít Studio: editor vašich nahrávek",
 		"openNotes": "Otevřít poznámky: text ke čtení během nahrávání",
 		"openNotesPlaceholder": "Pište poznámky zde...",
+			"keystrokeOverlay": "Zobrazit klávesy",
+			"keystrokeOverlayTip": "Zobrazuje stisknuté zkratky v rohu nahrávky: Ctrl+C, F5, mezerník a podobně; psaní zůstává mimo záběr. Který roh, se nastavuje v Roh štítků na obrazovce nahrávání.",
+			"keystrokeOverlayUnavailableTip": "Na tomto počítači nelze zaručit, že klávesy zůstanou mimo nahrávku, proto je přepínač vypnutý.",
 		"notesToolbar": {
 			"bold": "Tučně",
 			"italic": "Kurzíva",

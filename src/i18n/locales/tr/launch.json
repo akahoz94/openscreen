@@ -23,6 +23,9 @@
 		"openStudio": "Stüdyo'yu aç: kayıtlarınızı düzenlediğiniz yer",
 		"openNotes": "Notları aç: kayıt sırasında okuyacağınız metin",
 		"openNotesPlaceholder": "Notlarınızı buraya yazın...",
+			"keystrokeOverlay": "Tuşları göster",
+			"keystrokeOverlayTip": "Basılan kısayolları kaydın bir köşesinde gösterir: Ctrl+C, F5, Boşluk gibi; yazı yazmak görünmez. Hangi köşe olduğu, Kayıt ekranındaki «Rozet köşesi»nden ayarlanır.",
+			"keystrokeOverlayUnavailableTip": "Bu bilgisayarda tuşların kayda girmeyeceği garanti edilemediği için düğme kapalı.",
 		"notesToolbar": {
 			"bold": "Kalın",
 			"italic": "İtalik",

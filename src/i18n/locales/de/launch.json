@@ -23,6 +23,9 @@
 		"openStudio": "Studio öffnen: der Editor für deine Aufnahmen",
 		"openNotes": "Notizen öffnen: Text zum Ablesen während der Aufnahme",
 		"openNotesPlaceholder": "Hier Notizen schreiben…",
+			"keystrokeOverlay": "Tasten anzeigen",
+			"keystrokeOverlayTip": "Zeigt die gedrückten Tastenkürzel in einer Ecke der Aufnahme — Ctrl+C, F5, Leertaste und Ähnliches; Tippen bleibt unsichtbar. Welche Ecke, steht unter Badge-Ecke in der Aufnahme-Ansicht.",
+			"keystrokeOverlayUnavailableTip": "Auf diesem Rechner lässt sich nicht zusichern, dass die Tasten aus der Aufnahme bleiben, deshalb ist der Schalter aus.",
 		"notesToolbar": {
 			"bold": "Fett",
 			"italic": "Kursiv",

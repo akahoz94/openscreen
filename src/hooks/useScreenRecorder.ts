@@ -124,6 +124,11 @@ type UseScreenRecorderReturn = {
 	/** Keep the microphone and the computer's sound in their own files beside the take. */
 	splitAudioEnabled: boolean;
 	setSplitAudioEnabled: (enabled: boolean) => void;
+	/** Keystroke badges on screen (Windows only); the HUD's keyboard toggle owns this. */
+	keystrokeOverlayEnabled: boolean;
+	setKeystrokeOverlayEnabled: (enabled: boolean) => void;
+	/** Whether those badges are allowed INTO the take; read here so the toggle can stay usable. */
+	keystrokeOverlayInVideo: boolean;
 	webcamEnabled: boolean;
 	setWebcamEnabled: (enabled: boolean) => Promise<boolean>;
 	cursorCaptureMode: CursorCaptureMode;
@@ -327,6 +332,11 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const [micGainDb, setMicGainDb] = useState(0);
 	const [systemAudioGainDb, setSystemAudioGainDb] = useState(0);
 	const [splitAudioEnabled, setSplitAudioEnabled] = useState(true);
+	// The HUD carries a keyboard toggle of its own, next to the cursor one: the
+	// keystroke badges are a per-take decision, and sending the user into the
+	// editor's Record stage to flip them was a detour.
+	const [keystrokeOverlayEnabled, setKeystrokeOverlayEnabled] = useState(false);
+	const [keystrokeOverlayInVideo, setKeystrokeOverlayInVideo] = useState(false);
 	const [webcamEnabled, setWebcamEnabledState] = useState(false);
 	const [cursorCaptureMode, setCursorCaptureMode] = useState<CursorCaptureMode>("editable-overlay");
 	const [softwareEncoderFallbackNoticeVisible, setSoftwareEncoderFallbackNoticeVisible] =
@@ -358,6 +368,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			micGainDb?: number;
 			systemAudioGainDb?: number;
 			splitAudioEnabled?: boolean;
+			keystrokeOverlayEnabled?: boolean;
+			keystrokeOverlayInVideo?: boolean;
 			cursorCaptureMode: CursorCaptureMode;
 		}) => {
 			if (cancelled) return;
@@ -394,6 +406,10 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			// Absent from a snapshot published by a build that predates the switch, which
 			// is the build that wrote the stems: read it as on, like the main process does.
 			setSplitAudioEnabled(prefs.splitAudioEnabled ?? true);
+			// Off unless a snapshot says otherwise: the hook that starts before the
+			// prefs land keeps the conservative answer.
+			setKeystrokeOverlayEnabled(prefs.keystrokeOverlayEnabled ?? false);
+			setKeystrokeOverlayInVideo(prefs.keystrokeOverlayInVideo ?? false);
 			// A countdown can be holding the startup lock when a snapshot from another
 			// window arrives (see startRecordCountdown's `startingCountdownOwner`). That
 			// take already captured its gain values in the `startRecording` closure, so
@@ -2847,6 +2863,9 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		setSystemAudioGainDb,
 		splitAudioEnabled,
 		setSplitAudioEnabled,
+		keystrokeOverlayEnabled,
+		setKeystrokeOverlayEnabled,
+		keystrokeOverlayInVideo,
 		webcamEnabled,
 		setWebcamEnabled,
 		cursorCaptureMode,

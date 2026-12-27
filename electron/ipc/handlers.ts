@@ -780,8 +780,8 @@ export interface RecordingPrefs {
 	 * into the file, and nothing can take that back afterwards.
 	 */
 	keystrokeOverlayInVideo: boolean;
-	/** Which bottom corner the badges occupy inside the recorded display. */
-	keystrokeBadgePlacement: "bottom-left" | "bottom-right";
+	/** Which corner of the recorded display the badges occupy. */
+	keystrokeBadgePlacement: "top-left" | "top-right" | "bottom-left" | "bottom-right";
 	/**
 	 * Record the microphone and the computer's sound to their own files beside the take,
 	 * so the editor can offer them as separate tracks. Off records the mix only.

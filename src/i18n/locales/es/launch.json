@@ -23,6 +23,9 @@
 		"openStudio": "Abrir Studio: el editor de tus grabaciones",
 		"openNotes": "Abrir notas: texto para leer mientras grabas",
 		"openNotesPlaceholder": "Escribe tus notas aquí...",
+			"keystrokeOverlay": "Mostrar teclas",
+			"keystrokeOverlayTip": "Pone los atajos que pulsas en una esquina de la grabación: Ctrl+C, F5, Espacio y similares; lo que escribes no aparece. La esquina se elige en «Esquina de las teclas», en la vista de Grabación.",
+			"keystrokeOverlayUnavailableTip": "En este equipo no se puede garantizar que las teclas queden fuera de la grabación, así que el interruptor está desactivado.",
 		"notesToolbar": {
 			"bold": "Negrita",
 			"italic": "Cursiva",

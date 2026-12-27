@@ -28,6 +28,11 @@ const platformState = vi.hoisted(() => ({ value: "darwin" as NativePlatform }));
 // A macOS whose ScreenCaptureKit captures the microphone, unless a test says otherwise.
 const systemVersionState = vi.hoisted(() => ({ value: "15.5" }));
 const linuxHelperAvailable = vi.hoisted(() => ({ value: true }));
+// What the main-process pre-flight says about keystroke badges: a Windows box where
+// content protection can keep them out of the take, unless a test says otherwise.
+const keystrokeAvailabilityState = vi.hoisted(() => ({
+	value: { available: true, reason: null as string | null },
+}));
 const resizeCallbacks = vi.hoisted(() => [] as Array<ResizeObserverCallback>);
 
 class StubResizeObserver {
@@ -81,6 +86,9 @@ const recorderState = vi.hoisted(() => ({
 		setSystemAudioGainDb: vi.fn(),
 		cursorCaptureMode: "editable-overlay",
 		setCursorCaptureMode: vi.fn(),
+		keystrokeOverlayEnabled: false,
+		setKeystrokeOverlayEnabled: vi.fn(),
+		keystrokeOverlayInVideo: false,
 		presenterOverlay: null as { active: boolean; cameraInterrupted: boolean } | null,
 		softwareEncoderFallbackNoticeVisible: false,
 		dismissSoftwareEncoderFallbackNotice: vi.fn(),
@@ -196,6 +204,11 @@ vi.mock("@/contexts/I18nContext", () => ({
 			"tooltips.microphone": "Microphone: records your voice",
 			"tooltips.camera": "Camera: records you as a separate layer you can move in the editor",
 			"tooltips.openNotes": "Open Notes: text to read while you record",
+			"tooltips.keystrokeOverlay": "Show keystrokes",
+			"tooltips.keystrokeOverlayTip":
+				"Puts the keys you press in a corner of the recording, and nothing you type.",
+			"tooltips.keystrokeOverlayUnavailableTip":
+				"On this machine the badges cannot be kept out of the recording.",
 			"tooltips.hideHUDTip": "Hide the recording bar. Show it again from the tray icon.",
 			"audio.systemAudio": "System audio",
 			"audio.microphone": "Microphone",
@@ -287,6 +300,7 @@ function stubElectronAPI(getSelectedSource: Window["electronAPI"]["getSelectedSo
 		// silently wrong the moment anything read the platform through here.
 		getPlatform: vi.fn(() => platformState.value),
 		getSystemVersion: vi.fn(() => systemVersionState.value),
+		getKeystrokeOverlayAvailability: vi.fn(async () => keystrokeAvailabilityState.value),
 		// Only the Linux tests read this; the helper being present is what hands
 		// source selection to the portal.
 		isNativeLinuxCaptureAvailable: vi.fn(async () => ({
@@ -539,6 +553,36 @@ describe("LaunchWindow record button", () => {
 		expect(screen.getByRole("button", { name: "Hide HUD" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Close App" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Language: English" })).toBeInTheDocument();
+	});
+
+	// The keyboard toggle sits where a take gets set up: after the cursor control and
+	// right before the record button, so the two "what goes into the picture" switches
+	// are neighbours and the record button closes the row.
+	it("puts the keystroke toggle between the cursor button and the record button", async () => {
+		platformState.value = "win32";
+		stubElectronAPI(vi.fn(async () => null));
+		renderLaunchWindow();
+		await screen.findByTestId("launch-record-button");
+
+		const cursor = await screen.findByTestId("launch-cursor-mode-button");
+		const keyboard = await screen.findByTestId("launch-keystroke-overlay-button");
+		const record = screen.getByTestId("launch-record-button");
+		// DOCUMENT_POSITION_FOLLOWING: the second node comes after the first.
+		const after = (first: HTMLElement, second: HTMLElement) =>
+			Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(after(cursor, keyboard)).toBe(true);
+		expect(after(keyboard, record)).toBe(true);
+
+		// One constant name, the state in aria-pressed — the bar's own rule.
+		expect(keyboard).toHaveAttribute("aria-label", "Show keystrokes");
+		expect(keyboard).toHaveAttribute("aria-pressed", "false");
+
+		fireEvent.click(keyboard);
+		await waitFor(() =>
+			expect(window.electronAPI.setRecordingPrefs).toHaveBeenCalledWith({
+				keystrokeOverlayEnabled: true,
+			}),
+		);
 	});
 
 	// The name never changes with the state: "Disable microphone, pressed" reads as the opposite

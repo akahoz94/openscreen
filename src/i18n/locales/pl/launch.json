@@ -23,6 +23,9 @@
 		"openStudio": "Otwórz Studio: edytor Twoich nagrań",
 		"openNotes": "Otwórz notatki: tekst do odczytania podczas nagrywania",
 		"openNotesPlaceholder": "Wpisz notatki tutaj...",
+			"keystrokeOverlay": "Pokazuj klawisze",
+			"keystrokeOverlayTip": "Umieszcza wciśnięte skróty w rogu nagrania: Ctrl+C, F5, spacja i tym podobne; pisanie nie trafia na obraz. Róg wybiera się w Róg plakietek na ekranie nagrywania.",
+			"keystrokeOverlayUnavailableTip": "Na tym komputerze nie da się zagwarantować, że klawisze nie trafią do nagrania, dlatego przełącznik jest wyłączony.",
 		"notesToolbar": {
 			"bold": "Pogrubienie",
 			"italic": "Kursywa",

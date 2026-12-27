@@ -15,6 +15,7 @@ import { canTurnMicrophoneOn } from "@/lib/microphoneAvailability";
 import { loadUserPreferences, saveUserPreferences } from "@/lib/userPreferences";
 import { nativeBridgeClient } from "@/native";
 import { canRecordMicrophone, getPlatform } from "@/utils/platformUtils";
+import { useKeystrokeOverlayAvailability } from "@/hooks/useKeystrokeOverlayAvailability";
 import { type CameraDevice } from "../../hooks/useCameraDevices";
 import { useCameraHudSync } from "../../hooks/useCameraHudSync";
 import { useFloatingCameraPreview } from "../../hooks/useFloatingCameraPreview";
@@ -44,6 +45,7 @@ import {
 	HudNotice,
 	HudRecordButton,
 	HudRecordingControls,
+	HudKeyboardButton,
 	HudSettingsButton,
 	HudSourceButton,
 	HudStudioButton,
@@ -143,6 +145,9 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 		setMicrophoneDeviceName,
 		systemAudioEnabled,
 		setSystemAudioEnabled,
+		keystrokeOverlayEnabled,
+		setKeystrokeOverlayEnabled,
+		keystrokeOverlayInVideo,
 		micGainDb,
 		setMicGainDb,
 		systemAudioGainDb,
@@ -190,6 +195,12 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 	// False until the platform, and on macOS and Linux the native helper, have answered: the
 	// cursor toggle is only shown once it is known to change something.
 	const [supportsCursorModeToggle, setSupportsCursorModeToggle] = useState(false);
+	// Badges that could not be kept out of the take are not offered, unless the user has
+	// already said they want them IN it (Record stage). Same answer as that row, one hook.
+	const keystrokeOverlayAvailable = useKeystrokeOverlayAvailability();
+	// "In the video" is the other way to be usable: the pre-flight only asks whether the
+	// badges could be kept OUT of the take, and that switch says they are wanted IN it.
+	const keystrokeUsable = keystrokeOverlayAvailable.available || keystrokeOverlayInVideo;
 	const [isLinuxHud, setIsLinuxHud] = useState(false);
 	// The running version, and whether this copy may offer an update check at all — a
 	// Store/Flathub/Snap/Nix install is kept current by its package manager and is offered
@@ -1030,6 +1041,7 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			micGainDb?: number;
 			systemAudioGainDb?: number;
 			splitAudioEnabled?: boolean;
+			keystrokeOverlayEnabled?: boolean;
 			cursorCaptureMode?: "editable-overlay" | "system";
 		}) => {
 			void window.electronAPI?.setRecordingPrefs?.(patch).catch((error) => {
@@ -1066,6 +1078,16 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 		},
 		[controlsLocked, persistRecordingPrefs, setSystemAudioGainDb],
 	);
+
+	// Same rule as the stems: the setting is read by the main process when a take
+	// starts, so the toggle is refused mid-take rather than promising a change it
+	// cannot make to the recording already running.
+	const toggleKeystrokeOverlay = useCallback(() => {
+		if (controlsLocked) return;
+		const next = !keystrokeOverlayEnabled;
+		setKeystrokeOverlayEnabled(next);
+		persistRecordingPrefs({ keystrokeOverlayEnabled: next });
+	}, [controlsLocked, keystrokeOverlayEnabled, persistRecordingPrefs, setKeystrokeOverlayEnabled]);
 
 	// The switch rides the NEXT take's start request, which reads the setting in the
 	// main process, so flipping it mid-take cannot retroactively add or remove a stem.
@@ -1571,6 +1593,23 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 										: t("cursor.systemTip")
 								}
 								onClick={toggleCursorMode}
+							/>
+						)}
+						{/* The keyboard sits between the cursor button and the record button:
+						    both of them decide what ends up in the picture, and the record
+						    button closes the row. Windows only — the hook behind it is. */}
+						{getPlatform() === "win32" && (
+							<HudKeyboardButton
+								enabled={keystrokeOverlayEnabled}
+								usable={keystrokeUsable}
+								locked={controlsLocked}
+								name={t("tooltips.keystrokeOverlay")}
+								tooltip={
+									keystrokeUsable
+										? t("tooltips.keystrokeOverlayTip")
+										: t("tooltips.keystrokeOverlayUnavailableTip")
+								}
+								onClick={toggleKeystrokeOverlay}
 							/>
 						)}
 

@@ -23,6 +23,9 @@
 		"openStudio": "Abrir Studio: o editor das suas gravações",
 		"openNotes": "Abrir notas: texto para ler durante a gravação",
 		"openNotesPlaceholder": "Escreva suas notas aqui...",
+			"keystrokeOverlay": "Mostrar teclas",
+			"keystrokeOverlayTip": "Coloca os atalhos pressionados em um canto da gravação: Ctrl+C, F5, Espaço e afins; a digitação não aparece. O canto é escolhido em «Canto dos badges», na tela de Gravação.",
+			"keystrokeOverlayUnavailableTip": "Neste computador não dá para garantir que as teclas fiquem fora da gravação, por isso o botão está desligado.",
 		"notesToolbar": {
 			"bold": "Negrito",
 			"italic": "Itálico",

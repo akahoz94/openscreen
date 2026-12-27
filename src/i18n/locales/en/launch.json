@@ -23,6 +23,9 @@
 		"openStudio": "Open Studio: the editor for your recordings",
 		"openNotes": "Open Notes: text to read while you record",
 		"openNotesPlaceholder": "Take notes here...",
+			"keystrokeOverlay": "Show keystrokes",
+			"keystrokeOverlayTip": "Puts the keys you press in a corner of the recording — Ctrl+C, F5, Space, that sort of thing; typing stays off screen. Which corner is set under Badge corner in the Record view.",
+			"keystrokeOverlayUnavailableTip": "On this machine the badges cannot be kept out of the recording, so the switch is off.",
 		"notesToolbar": {
 			"bold": "Bold",
 			"italic": "Italic",

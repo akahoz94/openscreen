@@ -4,9 +4,13 @@ import { badgeLabel, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT } from "@/l
 /** How long a badge stays up before it fades out (matched by the CSS animation). */
 export const BADGE_VISIBLE_MS = 1_300;
 
+type BadgePlacement = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
 interface KeystrokeBadge {
 	id: number;
 	label: string;
+	/** How many times this same key was tapped before the badge faded: shown as an ×N. */
+	repeat: number;
 }
 
 /** Modifier virtual keys, as a set the badge labels compose from. */
@@ -22,12 +26,12 @@ const MASK_TO_VK: readonly [number, number][] = [
 
 /**
  * The keystroke overlay: badges for the keys pressed while a take is live, in one of the
- * bottom corners of the display being recorded. Bottom is where this belongs — Keyviz
- * offers "the side from the bottom" and screenkey's --position takes bottom — and the
- * corners are the only bottom real estate the HUD does not own, since the HUD bar and its
- * popovers sit at bottom-centre. Keydowns arrive live from the Windows sampler's
- * WH_KEYBOARD_LL hook (`keystroke-overlay-key` via preload); nothing is shown when no
- * take is running, because the window itself only exists then.
+ * four corners of the display being recorded. Corners rather than centres because the
+ * HUD bar and its popovers own the bottom middle, and because that is where the tools of
+ * this kind put them (Keyviz "choose the side from the bottom", screenkey --position).
+ * Keydowns arrive live from the Windows sampler's WH_KEYBOARD_LL hook
+ * (`keystroke-overlay-key` via preload); nothing is shown when no take is running,
+ * because the window itself only exists then.
  */
 export function KeystrokeOverlay() {
 	const [badges, setBadges] = useState<KeystrokeBadge[]>([]);
@@ -35,7 +39,7 @@ export function KeystrokeOverlay() {
 	const nextBadgeId = useRef(1);
 	// Read once on mount: the window is recreated for every take, so a change made
 	// between takes is picked up by the next one without a live subscription.
-	const [placement, setPlacement] = useState<"bottom-left" | "bottom-right">("bottom-left");
+	const [placement, setPlacement] = useState<BadgePlacement>("bottom-left");
 
 	useEffect(() => {
 		let cancelled = false;
@@ -43,9 +47,15 @@ export function KeystrokeOverlay() {
 			?.getRecordingPrefs?.()
 			.then((prefs) => {
 				if (cancelled || !prefs) return;
-				setPlacement(
-					prefs.keystrokeBadgePlacement === "bottom-right" ? "bottom-right" : "bottom-left",
-				);
+				const asked = prefs.keystrokeBadgePlacement;
+				if (
+					asked === "top-left" ||
+					asked === "top-right" ||
+					asked === "bottom-left" ||
+					asked === "bottom-right"
+				) {
+					setPlacement(asked);
+				}
 			})
 			.catch(() => undefined);
 		return () => {
@@ -83,8 +93,19 @@ export function KeystrokeOverlay() {
 			}
 			if (!label) return;
 
+			// Tapping the same key again while its badge is still up does not stack a
+			// second identical badge — two "Ctrl"s side by side read as one, which is
+			// exactly how a double tap of a modifier came out invisible. It counts
+			// instead: Ctrl, then Ctrl ×2, then Ctrl ×3. The badge gets a fresh id so the
+			// fade animation restarts and the count is seen changing.
 			const id = nextBadgeId.current++;
-			setBadges((currentBadges) => [...currentBadges.slice(-4), { id, label }]);
+			setBadges((currentBadges) => {
+				const last = currentBadges[currentBadges.length - 1];
+				if (last && last.label === label) {
+					return [...currentBadges.slice(0, -1), { id, label, repeat: last.repeat + 1 }];
+				}
+				return [...currentBadges.slice(-4), { id, label, repeat: 1 }];
+			});
 			timers.push(
 				setTimeout(() => {
 					setBadges((currentBadges) => currentBadges.filter((badge) => badge.id !== id));
@@ -103,20 +124,22 @@ export function KeystrokeOverlay() {
 		return null;
 	}
 
+	const atTop = placement === "top-left" || placement === "top-right";
+	const atRight = placement === "top-right" || placement === "bottom-right";
+
 	return (
 		<div
-			className={`w-screen h-screen bg-transparent flex items-end pointer-events-none select-none px-12 pb-14 ${
-				placement === "bottom-right" ? "justify-end" : "justify-start"
-			}`}
+			className={`w-screen h-screen bg-transparent flex pointer-events-none select-none px-12 ${
+				atTop ? "items-start pt-14" : "items-end pb-14"
+			} ${atRight ? "justify-end" : "justify-start"}`}
 		>
-			{/* Bottom corners: the HUD bar and its popovers own the bottom centre, and a
-			    badge strip across the top used to cover the first line of whatever was
-			    being demonstrated. 48 px in from the side and 56 px up keeps the strip off
-			    the taskbar and the window edges. */}
+			{/* A corner, 48 px in from the side and 56 px from the edge: off the taskbar,
+			    off the window borders, and clear of the HUD bar and its popovers, which
+			    own the bottom middle. */}
 			<div className="flex items-center gap-2">
 				{badges.map((badge) => (
 					<div key={badge.id} className="keystroke-badge">
-						{badge.label}
+						{badge.repeat > 1 ? `${badge.label} ×${badge.repeat}` : badge.label}
 					</div>
 				))}
 			</div>

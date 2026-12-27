@@ -23,6 +23,9 @@
 		"openStudio": "スタジオを開く：録画を編集するエディター",
 		"openNotes": "ノートを開く：録画中に読むテキスト",
 		"openNotesPlaceholder": "ここにメモを入力...",
+			"keystrokeOverlay": "キー表示",
+			"keystrokeOverlayTip": "録画中に押したショートカットを画面の隅に出します。Ctrl+C、F5、スペースなどが表示され、文字入力は出ません。左下か右下かは録画画面の「バッジの位置」で変えられます。",
+			"keystrokeOverlayUnavailableTip": "この PC ではキーが録画に映らないことを保証できないため、無効にしています。",
 		"notesToolbar": {
 			"bold": "太字",
 			"italic": "斜体",

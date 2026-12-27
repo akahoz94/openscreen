@@ -23,6 +23,9 @@
 		"openStudio": "Ouvrir le Studio : l'éditeur de vos enregistrements",
 		"openNotes": "Ouvrir les notes : texte à lire pendant l'enregistrement",
 		"openNotesPlaceholder": "Prenez des notes ici...",
+			"keystrokeOverlay": "Afficher les touches",
+			"keystrokeOverlayTip": "Affiche les raccourcis pressés dans un coin de l'enregistrement — Ctrl+C, F5, Espace, ce genre de touches ; la frappe reste invisible. Le coin se règle dans « Coin des badges », dans la vue Enregistrement.",
+			"keystrokeOverlayUnavailableTip": "Sur cette machine, impossible de garantir que les touches restent hors de l'enregistrement : l'interrupteur est donc désactivé.",
 		"notesToolbar": {
 			"bold": "Gras",
 			"italic": "Italique",

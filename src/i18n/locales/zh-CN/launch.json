@@ -23,6 +23,9 @@
 		"openStudio": "打开工作室，编辑录制内容",
 		"openNotes": "打开笔记，查看录制时需要阅读的文字",
 		"openNotesPlaceholder": "在此输入笔记...",
+			"keystrokeOverlay": "显示按键",
+			"keystrokeOverlayTip": "录制时把按下的快捷键贴在画面角落：Ctrl+C、F5、空格这类会上屏，打字不会。放左下还是右下，在录制界面的「键帽位置」里改。",
+			"keystrokeOverlayUnavailableTip": "这台电脑上无法保证按键不进录制画面，所以先关掉了。",
 		"notesToolbar": {
 			"bold": "加粗",
 			"italic": "斜体",

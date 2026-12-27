@@ -23,6 +23,9 @@
 		"openStudio": "開啟 Studio，編輯錄製內容",
 		"openNotes": "開啟筆記，查看錄製時需要閱讀的文字",
 		"openNotesPlaceholder": "在此輸入筆記...",
+			"keystrokeOverlay": "顯示按鍵",
+			"keystrokeOverlayTip": "錄製時把按下的快速鍵貼在畫面角落：Ctrl+C、F5、空白鍵這類會上屏，打字不會。放左下還是右下，在錄製介面的「鍵帽位置」裡改。",
+			"keystrokeOverlayUnavailableTip": "這台電腦上無法保證按鍵不進錄製畫面，所以先關掉了。",
 		"notesToolbar": {
 			"bold": "粗體",
 			"italic": "斜體",

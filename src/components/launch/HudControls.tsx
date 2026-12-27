@@ -3,6 +3,7 @@ import {
 	CircleArrowDown,
 	Eye,
 	EyeOff,
+	Keyboard,
 	Languages,
 	NotepadText,
 	Settings,
@@ -468,6 +469,50 @@ export const HudCursorButton = memo(function HudCursorButton({
 	);
 });
 
+/**
+ * The keystroke badges, as a HUD toggle. It sits between the cursor-mode button and
+ * the record button because that is where a take gets set up: the cursor control and
+ * this one are both "what goes into the picture", and the record button follows them.
+ * Green when on, like every other toggle in the bar; disabled when this machine cannot
+ * promise the badges stay out of the capture, unless the user asked for them IN it.
+ */
+export const HudKeyboardButton = memo(function HudKeyboardButton({
+	enabled,
+	usable,
+	locked,
+	name,
+	tooltip,
+	onClick,
+}: {
+	enabled: boolean;
+	/** False when the badges could not be kept out of the take: the toggle then does nothing useful. */
+	usable: boolean;
+	locked: boolean;
+	name: string;
+	tooltip: string;
+	onClick: () => void;
+}) {
+	const disabled = locked || !usable;
+	return (
+		<HudTooltip content={tooltip}>
+			<button
+				type="button"
+				data-testid="launch-keystroke-overlay-button"
+				aria-label={name}
+				aria-pressed={enabled && usable}
+				aria-disabled={disabled || undefined}
+				className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border-0 cursor-pointer transition-all duration-150 active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100 ${hudFocusClasses} ${styles.electronNoDrag} ${
+					enabled && usable
+						? "bg-[#10b981] text-[#08090d] hover:bg-[#0e9e6e] aria-disabled:hover:bg-[#10b981]"
+						: "bg-transparent text-[#828c99] hover:bg-white/[0.08] hover:text-[#f5f7fa] aria-disabled:hover:bg-transparent"
+				}`}
+				onClick={disabled ? undefined : onClick}
+			>
+				<Keyboard size={ICON_SIZE} />
+			</button>
+		</HudTooltip>
+	);
+});
 export const HudRecordButton = memo(function HudRecordButton({
 	recording,
 	paused,

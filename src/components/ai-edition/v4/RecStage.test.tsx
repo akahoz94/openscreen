@@ -560,18 +560,28 @@ describe("RecStage controls", () => {
 	// The corner is a "where" preference, so it has to be reachable before the badges are
 	// switched on: gating it behind the On/Off pill hid it from anyone who had not already
 	// turned the badges on, which is everyone setting up their first take.
-	it("offers the badge corner even while the badges are off", async () => {
+	it("offers all four badge corners even while the badges are off", async () => {
 		const { setRecordingPrefs } = stubRecordingPrefs({ keystrokeOverlayEnabled: false });
 		Object.assign(window.electronAPI as object, { getPlatform: () => "win32" });
 		renderRecStage();
 
 		const corner = await screen.findByText("rec.keystrokePlacement");
 		expect(corner).toBeInTheDocument();
-		// Default is the bottom-left corner; one click moves it to the bottom-right.
-		expect(pill("rec.keystrokePlacement")).toHaveTextContent("rec.keystrokePlacementLeft");
-		fireEvent.click(pill("rec.keystrokePlacement"));
+		// Four corners, each one click away, and the one in effect is pressed.
+		const bottomLeft = screen.getByTestId("rec-keystroke-placement-bottom-left");
+		const topRight = screen.getByTestId("rec-keystroke-placement-top-right");
+		expect(bottomLeft).toHaveTextContent("rec.keystrokePlacementLeft");
+		expect(bottomLeft).toHaveAttribute("aria-pressed", "true");
+		expect(topRight).toHaveAttribute("aria-pressed", "false");
+		expect(screen.getByTestId("rec-keystroke-placement-top-left")).toHaveTextContent(
+			"rec.keystrokePlacementTopLeft",
+		);
+		expect(screen.getByTestId("rec-keystroke-placement-bottom-right")).toHaveTextContent(
+			"rec.keystrokePlacementRight",
+		);
+		fireEvent.click(topRight);
 		await waitFor(() =>
-			expect(setRecordingPrefs).toHaveBeenCalledWith({ keystrokeBadgePlacement: "bottom-right" }),
+			expect(setRecordingPrefs).toHaveBeenCalledWith({ keystrokeBadgePlacement: "top-right" }),
 		);
 
 		// "In the video" still waits for the badges: it changes nothing on its own.

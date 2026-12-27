@@ -82,4 +82,45 @@ describe("KeystrokeOverlay", () => {
 		expect(container.textContent).toContain("D");
 		expect(container.textContent).not.toContain("Ctrl+D");
 	});
+
+	// The corner is a preference read on mount, so a corner that is not the default has to
+	// actually move the strip — the top corners are new, and they change both axes.
+	it("anchors the strip to the corner the preferences name", async () => {
+		window.electronAPI = {
+			...window.electronAPI,
+			getRecordingPrefs: async () => ({ keystrokeBadgePlacement: "top-right" }),
+		} as typeof window.electronAPI;
+		const { container } = render(<KeystrokeOverlay />);
+		act(() => pushKey(0x11, 2));
+
+		const root = container.firstElementChild as HTMLElement;
+		await vi.waitFor(() => expect(root.className).toContain("items-start"));
+		expect(root.className).toContain("justify-end");
+	});
+
+	// Double-tapping a modifier is a real thing to demonstrate (sublime's "goto anything",
+	// JetBrains' Search Everywhere), and it used to come out as two identical badges side
+	// by side, which read as a single tap. The repeat now counts instead.
+	it("counts a second tap of the same modifier instead of stacking a twin badge", () => {
+		const { container } = render(<KeystrokeOverlay />);
+		act(() => pushKey(0x11, 2)); // Ctrl alone
+		expect(container.textContent).toBe("Ctrl");
+
+		act(() => pushKey(0x11, 0)); // Ctrl again, before the first badge faded
+		expect(container.textContent).toBe("Ctrl ×2");
+
+		act(() => pushKey(0x11, 0)); // and a third
+		expect(container.textContent).toBe("Ctrl ×3");
+	});
+
+	it("counts a repeated combo as well, and starts over after a different key", () => {
+		const { container } = render(<KeystrokeOverlay />);
+		act(() => pushKey(0x43, 2)); // Ctrl+C
+		act(() => pushKey(0x43, 2)); // Ctrl+C again
+		expect(container.textContent).toContain("Ctrl+C ×2");
+
+		act(() => pushKey(0x56, 2)); // Ctrl+V: a different badge, no counter on it
+		expect(container.textContent).toContain("Ctrl+V");
+		expect(container.textContent).not.toContain("Ctrl+V ×");
+	});
 });

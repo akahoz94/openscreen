@@ -23,6 +23,9 @@
 		"openStudio": "Apri Studio: l'editor per le tue registrazioni",
 		"openNotes": "Apri note: testo da leggere durante la registrazione",
 		"openNotesPlaceholder": "Scrivi le tue note qui...",
+			"keystrokeOverlay": "Mostra tasti",
+			"keystrokeOverlayTip": "Mostra le scorciatoie premute in un angolo della registrazione: Ctrl+C, F5, Spazio e simili; la digitazione resta fuori. L'angolo si sceglie in «Angolo dei badge», nella vista Registrazione.",
+			"keystrokeOverlayUnavailableTip": "Su questo computer non è possibile garantire che i tasti restino fuori dalla registrazione, quindi l'interruttore è spento.",
 		"notesToolbar": {
 			"bold": "Grassetto",
 			"italic": "Corsivo",

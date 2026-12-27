@@ -23,6 +23,9 @@
 		"openStudio": "Mở Studio: trình chỉnh sửa cho các bản ghi hình của bạn",
 		"openNotes": "Mở ghi chú: văn bản để đọc khi ghi hình",
 		"openNotesPlaceholder": "Ghi chú của bạn tại đây...",
+			"keystrokeOverlay": "Hiện phím bấm",
+			"keystrokeOverlayTip": "Đặt các phím tắt vừa bấm vào một góc bản ghi: Ctrl+C, F5, Space và tương tự; gõ chữ không hiện. Chọn góc ở «Góc huy hiệu» trong màn hình ghi.",
+			"keystrokeOverlayUnavailableTip": "Trên máy này không thể bảo đảm phím không lọt vào bản ghi, nên nút đang tắt.",
 		"notesToolbar": {
 			"bold": "In đậm",
 			"italic": "In nghiêng",
