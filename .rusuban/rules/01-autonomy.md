@@ -1,6 +1,6 @@
 # What the agents do alone, and what comes to the owner
 
-The owner is @EtienneLescot. Every card goes to the owner.
+The owner is @EtienneLescot. Send an owner card when a product or architecture decision needs their input.
 
 ## Alone
 
@@ -14,14 +14,17 @@ The agents act alone on everything that is not a product or architecture decisio
 ## To the owner, always with a card
 
 - A feature, issue or PR.
-- A change of UI or UX: visible English text, style, layout, a default value, a setting.
+- A new UI or UX behavior or an intentional redesign: visible English text, style, layout, a default value, a setting.
 - An architecture choice: a new module, a new dependency, a new IPC or API surface, a data format.
-- An impact on pixels, rendering or performance that no proof has ruled out.
+- A rendering change whose expected output needs a new product decision, or a demonstrated
+  performance trade-off. The agents can verify a correction against established behavior.
 - A refusal: declining a PR, closing a feature request, or answering a product question.
 
 ## Issues
 
 - **A bug that can be reproduced and is documented enough**: the agents own it, and a worker fixes it.
+  This includes fixes in the UI and backend that restore established or documented behavior.
+  A bug fix stays with the agents while they obtain its end-to-end proof, reviews and CI results.
 - **A bug without enough information**: it waits on its reporter (`owner: "third"`, `waits: "@login"`).
   Post one factual question.
 - **A product, UI or architecture request**: to the owner, with a card.
@@ -73,7 +76,14 @@ silent wait.
 ## Nothing stays with the agents without work
 
 An item the agents own comes back after one day at most (`revisitAt`). With no work in progress,
-delegate it to a worker, hand it to a named third party, or bring it to the owner with a card.
+delegate it to a worker or hand it to a named third party. When CI or an end-to-end machine is
+unavailable, record the blocker, keep the fix with the agents and set a retry date. Use another
+ready machine with the applicable platform and capabilities when available. For unattended QA,
+use only test sessions that are ready and authorized. If a personal desktop would need consent,
+leave that session unavailable for unattended QA and record the blocker in the journal. Keep the
+desktop lease's consent check when the owner specifically requests a test on that desktop.
+When no retry can supply the needed session, record the missing platform, the action required
+and the affected PRs in the project status. Keep the work pending with the agents.
 
 ## Priority
 

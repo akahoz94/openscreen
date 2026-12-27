@@ -14,12 +14,35 @@ only when it is one of these:
 It never merges alone when it is:
 
 - a feature;
-- a change of UI or UX;
+- a new UI or UX behavior or an intentional redesign;
 - an architecture choice;
 - an impact on pixels, rendering or performance that a proof has not ruled out.
 
-**A bug** is behavior that contradicts what is expected or documented: a crash, a desync, a wrong
-export. A new setting, an interface text, a default value or a new visible behavior is a feature.
+**A bug** is behavior that contradicts what is established or documented: a crash, a desync, a wrong
+export, or a broken control. Treat a new setting, a new default or a deliberate change in what
+the app offers as a feature, even when the change is entirely in the backend.
+
+## Bug fixes need end-to-end evidence
+
+Use computer-use against the real Electron app on each platform affected by the bug. Record the
+exact head commit, machine, steps, result and skipped checks. Test platform parity on Windows,
+macOS and Linux for shared behavior. An unavailable machine or inconclusive result holds the
+merge while the agents retry or resolve the blocker.
+
+Use each route for unattended QA once its leased driver has passed a real OpenScreen interaction.
+Keep its checks pending until that smoke test passes.
+
+For each compatible and enrolled desktop, start a worker with
+`rusuban worker start <name> <item> <mission.md> --desktop-qa <machine>`. Use `vivobook` for
+isolated Linux X11, `mac` for the native macOS QA console, and `windows-qa` for the Windows guest.
+Rusuban holds the machine lease and supplies its scoped computer-use tools. If a driver or
+session is unavailable, keep the affected test pending and retry when the session is healthy.
+
+For OpenScreen capture tests on macOS, use `OPENSCREEN_MAC_SOURCE_PICKER=legacy` with the
+approved app build when the scenario can use OpenScreen's source selector. Record the route
+used. Scenarios that specifically exercise the Apple picker need their own evidence. Report
+the Vivo software X11 and Windows virtual display scope. Keep Wayland, physical capture and
+hardware GPU checks pending until a compatible authorized session is available.
 
 The locks file adds what the server checks alone:
 
@@ -32,16 +55,26 @@ Preview and export share one source of truth for rendering: what you see is what
 
 A change to capture, preview, compositor, export or rendering needs a proof of no impact:
 
-- a pixel-identical export of the reference project;
+- a pixel-identical export of an unaffected reference project;
 - export time and preview frame rate within ±5 % of the base, measured in the real app, heavy case
   included;
 - a preview and an export of the same instant, compared at the preview's size: they show the same
   effects, with the same composition and the same timing. They need not match pixel for pixel.
 
+When correcting a rendering bug changes the expected pixels, the proof worker reproduces the
+bug on base and checks the affected output against the established behavior at the PR head.
+Use a reference project that does not exercise the defect for the pixel-identity check. The
+judge verifies the expected difference and the two comparisons before marking the PR autonomous.
+When the correct appearance or timing calls for a new product decision, ask the owner.
+
 A bug fix or maintenance change under an evidence path that cannot reach the picture or its timing
 (stop, salvage, error handling, logging, warnings, process lifetime) needs no proof: the judge says why
 in `pr.why`, and the PR merges alone once its other gates are green. A change to how frames are
 captured, encoded, composited or exported still needs its proof.
+
+The transcription engine has a separate evidence check in the locks file for before-and-after
+transcription in Studio. If a PR also changes how captions are rendered or exported, require the
+rendering proof too.
 
 The locks file names the zones. Elsewhere, set `pr.evidence.needed: true` yourself when the change can
 reach the picture or its timing. A worker other than the judge makes the proof and records it.

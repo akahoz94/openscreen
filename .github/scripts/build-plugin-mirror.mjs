@@ -43,8 +43,10 @@ const MARKER = /<!-- \/?(full-plugin|directory-plugin)\b/;
 // What the directory accepts from an organization that is not Verified.
 const ALLOWED = /\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico)$/i;
 const ALLOWED_NAMES = new Set(["LICENSE", ".gitignore"]);
-// Paths the directory edition leaves out: the server's launcher and every script.
-const DIRECTORY_DROPS = [".mcp.json", "scripts"];
+// Paths the directory edition leaves out: the server's launcher and every script, and
+// the Codex manifest, which Claude does not read. It points at the icon, and the
+// directory refuses an icon that any text points to.
+const DIRECTORY_DROPS = [".mcp.json", "scripts", ".codex-plugin"];
 // Manifest fields the directory refuses from an unverified organization. Claude Code
 // reads `network` (the hosts the plugin reaches), but the directory does not list it.
 const DIRECTORY_MANIFEST_DROPS = ["network"];
@@ -65,7 +67,62 @@ const DANGLING = [
 	/\bopenscreen(\.exe)?\s+mcp\b/i,
 	/\bfull\s+(OpenScreen\s+)?plugin\b/i,
 	/\bconnect\s+OpenScreen\b/i,
+	// Text that names the icon makes the directory refuse it.
+	/\bicon\.png\b/i,
 ];
+
+// The directory refuses plugins that generate music from a prompt. These are
+// checked on each prose block, so a sentence that wraps still counts but two
+// list items or paragraphs never join. "Composite" is not music.
+const MUSIC_MAKING = [
+	/\b(generat\w*|compos(?:e[ds]?|ers?|ing|itions?))\b[^.]{0,40}\bmusic\b/i,
+	/\bmusic\b[^.]{0,40}\b(generat\w*|compos(?:e[ds]?|ers?|ing|itions?))\b/i,
+];
+const BLOCK_START = /^(?:[-*+][ \t]|\d+[.)][ \t]|#|\|)/;
+const SETEXT_UNDERLINE = /^(?:=+|-+)$/;
+const FENCE = /^(```|~~~)/;
+
+// Splits Markdown into prose blocks (paragraphs, list items, headings, table
+// rows, fenced blocks), each joined onto one line, with quote markers and
+// emphasis removed. A change of quote depth starts a new block.
+export function proseBlocks(markdown) {
+	const blocks = [];
+	let current = null;
+	let fence = null;
+	const close = () => {
+		if (current) blocks.push(current.text);
+		current = null;
+	};
+	for (const raw of markdown.split("\n")) {
+		const depth = (raw.match(/^[ \t]*((?:>[ \t]?)*)/)[1].match(/>/g) || []).length;
+		const line = raw.replace(/^[ \t]*(?:>[ \t]?)*/, "").trim();
+		if (fence) {
+			if (line.startsWith(fence)) {
+				fence = null;
+				close();
+			} else current.text += ` ${line}`;
+			continue;
+		}
+		const opening = line.match(FENCE);
+		if (opening) {
+			close();
+			fence = opening[1];
+			current = { depth, text: "", closed: false };
+			continue;
+		}
+		if (current && !current.closed && current.depth === depth && SETEXT_UNDERLINE.test(line)) {
+			close();
+			continue;
+		}
+		if (!line || BLOCK_START.test(line) || !current || current.closed || current.depth !== depth) {
+			close();
+			// A heading or a table row is one line long.
+			if (line) current = { depth, text: line, closed: /^[#|]/.test(line) };
+		} else current.text += ` ${line}`;
+	}
+	close();
+	return blocks.map((b) => b.replace(/[*_`]+/g, "").trim()).filter(Boolean);
+}
 
 function walk(dir, root = dir) {
 	return readdirSync(dir).flatMap((name) => {
@@ -133,6 +190,10 @@ export function buildPluginMirror(pluginDir, outDir, { edition = "directory", li
 			for (const word of DANGLING) {
 				if (word.test(text))
 					problems.push(`${file}: still mentions ${word.source}, which this edition does not ship`);
+			}
+			for (const block of proseBlocks(text)) {
+				if (MUSIC_MAKING.some((rule) => rule.test(block)))
+					problems.push(`${file}: describes making music, which the directory refuses: ${block}`);
 			}
 		}
 	}

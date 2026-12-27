@@ -63,6 +63,7 @@ import { ExportDialog } from "./ExportDialog";
 import { importProjectFile } from "./importProjectFile";
 import { insertionsEnabled } from "./insertionsEnabled";
 import { ChatStripPanel } from "./LeftPanel";
+import { ManageRecordingsModal } from "./ManageRecordingsModal";
 import {
 	EditClipModal,
 	NewProjectModal,
@@ -72,7 +73,11 @@ import {
 	type UnsavedChoice,
 } from "./Modals";
 import { Preview } from "./Preview";
-import { importPendingRecording, maybeSaveFreshRecordingAutoZooms } from "./recordingImport";
+import {
+	importPendingRecording,
+	isSeedingNativeRecording,
+	maybeSaveFreshRecordingAutoZooms,
+} from "./recordingImport";
 import { AddAudioLayerDialog } from "./v4/AddAudioLayerDialog";
 import v4 from "./v4/EditorShellV4.module.css";
 import { type EditorMode, EditorTopBar } from "./v4/EditorTopBar";
@@ -168,6 +173,9 @@ export async function runLoadedMetadataWrite(
 	const finite = Number.isFinite(durationSec) && durationSec > 0;
 	const knownSec = finite ? durationSec : PLACEHOLDER_DURATION_SEC;
 	const state = useProjectStore.getState();
+	// The handoff can publish the asset before it saves the native duration.
+	// Let that seed finish before falling back to an unmeasured length.
+	if (!finite && isSeedingNativeRecording(state.document, assetId)) return;
 	// The placeholder exists so the FIRST clip is not empty, nothing more. Once a
 	// timeline is there, a length nothing measured has nothing to fold in -- and
 	// re-applying it to a clip already sitting at it means a `history: false` write on
@@ -284,6 +292,7 @@ export function NewEditorShell() {
 	const [inspectorOpen, setInspectorOpen] = useState(true);
 	const [facet, setFacet] = useState<Facet>("effects");
 	const [openProjectOpen, setOpenProjectOpen] = useState(false);
+	const [manageRecordingsOpen, setManageRecordingsOpen] = useState(false);
 	const [newProjectOpen, setNewProjectOpen] = useState(false);
 	// Crop + trim in/out both live in EditClipModal now (per-clip), reachable
 	// from the timeline (double-click / pencil icon) and the inspector's
@@ -954,6 +963,30 @@ export function NewEditorShell() {
 			return undefined;
 		},
 		[],
+	);
+
+	// The live document, read at call time: unsaved edits and a pending agent edit count.
+	const handleListRecordings = useCallback(
+		() => nativeBridgeClient.aiEdition.listRecordings(useProjectStore.getState().document),
+		[],
+	);
+
+	const handleDeleteRecordings = useCallback(
+		async (ids: string[], disposal: "trash" | "permanent") => {
+			const result = await nativeBridgeClient.aiEdition
+				.deleteRecordings(ids, disposal, useProjectStore.getState().document)
+				.catch((err: unknown) => ({
+					success: false,
+					trashFailed: false,
+					error: err instanceof Error ? err.message : String(err),
+				}));
+			if (result.success) toast.success(te("recordingsDialog.deleted"));
+			else if (!result.trashFailed) {
+				toast.error(te("recordingsDialog.deleteFailed"), { description: result.error });
+			}
+			return result;
+		},
+		[te],
 	);
 
 	const handleSave = useCallback(async () => {
@@ -1717,6 +1750,7 @@ export function NewEditorShell() {
 				chatOpen={chatOpen}
 				actions={{
 					openProject: () => void requestProjectDialog("open"),
+					manageRecordings: () => setManageRecordingsOpen(true),
 					newProject: () => void requestProjectDialog("new"),
 					save: () => void handleSave(),
 					export: handleExport,
@@ -1898,6 +1932,13 @@ export function NewEditorShell() {
 				onDelete={handleDeleteProject}
 				loadRecordings={nativeBridgeClient.aiEdition.recordings}
 				onBrowse={handleBrowseProject}
+			/>
+			<ManageRecordingsModal
+				open={manageRecordingsOpen}
+				onClose={() => setManageRecordingsOpen(false)}
+				loadRecordings={handleListRecordings}
+				deleteRecordings={handleDeleteRecordings}
+				onReveal={(filePath) => void window.electronAPI?.revealInFolder?.(filePath)}
 			/>
 			<NewProjectModal
 				open={newProjectOpen}

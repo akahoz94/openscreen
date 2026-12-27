@@ -310,10 +310,8 @@ fn main() {
         fail(&mut emitter, "pipewire-unavailable", &message);
     }
 
-    // Probed before `ready` so the event can report it, and so an unsupported
-    // compositor fails immediately instead of after a pointless picker. Only
-    // fatal when METADATA is the mode actually requested — a recording that
-    // wants the system cursor painted in has no use for it.
+    // Resolve video fallback before opening the picker. Cursor-only requests
+    // still require METADATA and fail before opening an unusable picker.
     let offered_cursor_modes = match offered_cursor_modes {
         Ok(modes) => modes,
         Err(error) => fail(&mut emitter, error.code(), &error.message()),
@@ -321,7 +319,14 @@ fn main() {
     let cursor_metadata_supported = offered_cursor_modes.contains(&portal::CursorMode::Metadata);
     // Resolved before anything reads it, so the portal, the click readers and
     // `ready` all see the mode that is really negotiated.
-    let cursor_mode = cursor_mode.resolve(&offered_cursor_modes);
+    let cursor_mode = if output_path.is_some() && !request.probe_only {
+        match cursor_mode.resolve_for_recording(&offered_cursor_modes) {
+            Ok(mode) => mode,
+            Err(error) => fail(&mut emitter, error.code(), &error.message()),
+        }
+    } else {
+        cursor_mode.resolve(&offered_cursor_modes)
+    };
     if !cursor_metadata_supported && cursor_mode.reports_cursor() {
         let error = portal::PortalError::CursorMetadataUnsupported;
         fail(&mut emitter, error.code(), &error.message());
@@ -606,6 +611,7 @@ fn begin_stream<W: Write>(
         frames.clone(),
         prefer_dmabuf,
         shared_memory_only,
+        source_kind == Some(portal::SourceKind::Window),
     ) {
         Ok(started) => {
             *session = Some(started);
@@ -760,6 +766,9 @@ fn run<W: Write>(
     let mut held_frame: Option<shim::Frame> = None;
     // A crop change is reported once, not once per frame.
     let mut crop_change_reported = false;
+    // A window's shadow, measured on the frame that opens the encoder and taken
+    // off every crop after it (issue #1665).
+    let mut shadow: Option<capture::Inset> = None;
     // A `deferStart` grant held while the caller runs its countdown.
     let mut pending_portal: Option<portal::PortalStream> = None;
     // Retain the portal grant while the preferred DMA-BUF format is starting,
@@ -935,7 +944,10 @@ fn run<W: Write>(
                     }
                     None => held_frame.take(),
                 };
-                if let Some(frame) = next {
+                if let Some(mut frame) = next {
+                    if let (Some(_), Some(inset)) = (capture.as_ref(), shadow) {
+                        inset.apply(&mut frame.crop);
+                    }
                     // Opening the encoder is deferred to here because only a
                     // frame carries the crop, and the crop — not the negotiated
                     // format — is the size of a window.
@@ -966,6 +978,22 @@ fn run<W: Write>(
                                         frame.width,
                                         frame.height
                                     ),
+                                });
+                            }
+
+                            shadow = (granted_kind == Some(portal::SourceKind::Window))
+                                .then(|| capture::window_shadow(&frame))
+                                .flatten();
+                            if let Some(inset) = shadow {
+                                inset.apply(&mut frame.crop);
+                                let _ = emitter.emit(&Event::Debug {
+                                    code: "window-shadow".to_owned(),
+                                    data: json_map([
+                                        ("left", inset.left.into()),
+                                        ("top", inset.top.into()),
+                                        ("right", inset.right.into()),
+                                        ("bottom", inset.bottom.into()),
+                                    ]),
                                 });
                             }
 

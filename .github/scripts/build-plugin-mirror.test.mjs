@@ -19,6 +19,7 @@ beforeEach(() => {
 		'{ "name": "openscreen", "version": "2.4.0", "network": { "hosts": ["github.com"] } }\n',
 	);
 	write(".mcp.json", '{ "mcpServers": {} }\n');
+	write(".codex-plugin/plugin.json", '{ "interface": { "logo": "./.claude-plugin/icon.png" } }\n');
 	write("scripts/server.mjs", "#!/usr/bin/env node\n");
 	write("evals/README.md", "graders\n");
 	write("skills/demo/scripts/capture.mjs", "export {};\n");
@@ -56,6 +57,7 @@ describe("buildPluginMirror", () => {
 		const out = join(dir, "out");
 		const files = buildPluginMirror(join(dir, "plugin"), out, { edition: "full" });
 		expect(files).toContain(".mcp.json");
+		expect(files).toContain(".codex-plugin/plugin.json");
 		expect(files).toContain("skills/demo/scripts/capture.mjs");
 		expect(existsSync(join(out, "evals"))).toBe(false);
 		expect(readFileSync(join(out, "skills/demo/SKILL.md"), "utf8")).toContain(
@@ -65,6 +67,50 @@ describe("buildPluginMirror", () => {
 
 	it("refuses directory text that still points at what the edition drops", () => {
 		write("skills/demo/SKILL.md", "Run capture.mjs.\n");
+		expect(() => buildPluginMirror(join(dir, "plugin"), join(dir, "out"))).toThrow(
+			/still mentions/,
+		);
+	});
+
+	it("refuses music generation, even when a line wraps between the words", () => {
+		for (const text of [
+			"Generate\nmusic from the prompt.\n",
+			"Music: compose a track.\n",
+			"Generate\n**music** from the prompt.\n",
+			"Music:\n**compose** a track.\n",
+			"> Generate\n> music from the prompt.\n",
+			"> Music from the prompt,\n> generated.\n",
+			"- Generate\n  music from the prompt.\n",
+		]) {
+			write("skills/demo/SKILL.md", text);
+			expect(() => buildPluginMirror(join(dir, "plugin"), join(dir, "out"))).toThrow(
+				/making music/,
+			);
+		}
+	});
+
+	it("allows music from a file next to generated narration, and compositing", () => {
+		for (const text of [
+			"Generate the narration.\n\nMusic comes from a file.\n",
+			"- Generate narration\n- Use music from a file\n",
+			"- Use music from a file\n- Generate narration\n",
+			"Music: composite the video over it.\n",
+			"> Generate the narration.\n>\n> Music comes from a file.\n",
+			"Generate the narration.\n> Music comes from a file.\n",
+			"## Generate narration\nMusic comes from a file.\n",
+			"> Generate narration\n>> Music comes from a file\n",
+			"Generate narration\n---\nMusic comes from a file\n",
+			"Generate narration\n===\nMusic comes from a file\n",
+			"Generate narration\n```text\nMusic comes from a file\n```\n",
+			"```text\nGenerate narration\n```\nMusic comes from a file\n",
+		]) {
+			write("skills/demo/SKILL.md", text);
+			expect(() => buildPluginMirror(join(dir, "plugin"), join(dir, "out"))).not.toThrow();
+		}
+	});
+
+	it("refuses directory text that names the icon", () => {
+		write("skills/demo/SKILL.md", "See .claude-plugin/icon.png.\n");
 		expect(() => buildPluginMirror(join(dir, "plugin"), join(dir, "out"))).toThrow(
 			/still mentions/,
 		);
