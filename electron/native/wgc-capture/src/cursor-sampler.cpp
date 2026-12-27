@@ -35,16 +35,16 @@ static std::mutex         g_stdoutMtx;
 // atomic, so alternating two held keys re-queues a repeat of the first one;
 // a per-key down set is the upgrade if that ever matters.
 //
-// What earns a badge: commands, not text. A shortcut demo wants "Ctrl + S"; it
-// does not want the filename typed after it, and it certainly does not want the
-// pinyin of a Chinese word painted across the tutorial. Two families are dropped
-// at the hook, so they never reach the overlay or the JSONL:
-//   * VK_PROCESSKEY — what a low-level hook sees when an IME owns the keystroke.
-//     The letter went to the input method, not to the app.
-//   * printable keys with no Ctrl/Alt/Win held: letters, digits, space, OEM
-//     punctuation, the numpad. Shift does not count — Shift+A is typing "A".
-// Everything else (F-keys, arrows, Esc, Tab, Enter, Delete, PgUp/PgDn, any combo
-// with Ctrl/Alt/Win) is a command and passes.
+// What earns a badge: the "shortcut first" policy, the shape Keyviz ships as its
+// default (Hotkey Filter on — "filter out letters, numbers, symbols, etc. and only
+// display hotkeys/keyboard shortcuts"). A bare letter, digit or punctuation key is
+// text, not a shortcut: painting them is what smears typed text across a recording,
+// Chinese included, because the hook sees the letter before the IME swallows it as
+// VK_PROCESSKEY. Everything a tutorial actually points at still shows — Ctrl/Alt/Win
+// combos on any base key, Shift combos on non-text keys (Shift+Tab, Shift+F5), the
+// function and navigation keys, and the space bar (asked for explicitly: it is how
+// you scroll a video or advance a slide). Shift alone does not make a shortcut, so
+// Shift+A stays off; Keyviz ships Shift switched off in Ignore Keys for that reason.
 // ─────────────────────────────────────────────────────────────────────────────
 static HHOOK              g_keyHook     = nullptr;
 static std::mutex         g_keyMtx;
@@ -54,6 +54,11 @@ struct KeyPress {
 };
 static std::vector<KeyPress> g_keyQueue;
 static std::atomic<DWORD> g_lastKeyDown{0};
+// When the hook last saw VK_PROCESSKEY. Committing a pinyin candidate with the space
+// bar reaches the hook as space, then as VK_PROCESSKEY for the same press; that space
+// is part of typing, not a keystroke worth a badge.
+static std::atomic<int64_t> g_lastImeMs{0};
+static int64_t nowMs();
 
 // The generic modifier virtual keys are what the renderer's label layer knows.
 // Left/right variants (VK_LSHIFT..VK_RMENU) are normalised here, at the hook,
@@ -81,28 +86,37 @@ static DWORD modifierMask() {
     return mask;
 }
 
-// True for the keys that only ever type text. Kept separate from the hook so the
-// rule reads as one list instead of being spread through the callback.
-static bool isTypingKey(DWORD vk) {
-    if (vk >= 'A' && vk <= 'Z') return true;              // 0x41..0x5A
-    if (vk >= '0' && vk <= '9') return true;              // 0x30..0x39
-    if (vk >= VK_NUMPAD0 && vk <= VK_DIVIDE) return true; // 0x60..0x6F
+
+// A text key: what a person would call "typing". Letters (the hook reports them
+// case-free), the digit row, the numpad digits and operators, and the OEM
+// punctuation keys. These are exactly the keys Keyviz filters out by default.
+static bool isTextKey(DWORD vk) {
+    if (vk >= 'A' && vk <= 'Z') return true;
+    if (vk >= '0' && vk <= '9') return true;
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return true;
     switch (vk) {
-        case VK_SPACE: case VK_OEM_1: case VK_OEM_PLUS: case VK_OEM_COMMA:
-        case VK_OEM_MINUS: case VK_OEM_PERIOD: case VK_OEM_2: case VK_OEM_3:
-        case VK_OEM_4: case VK_OEM_5: case VK_OEM_6: case VK_OEM_7: case VK_OEM_8:
-        case VK_OEM_102:
+        case VK_OEM_1: case VK_OEM_PLUS: case VK_OEM_COMMA: case VK_OEM_MINUS:
+        case VK_OEM_PERIOD: case VK_OEM_2: case VK_OEM_3: case VK_OEM_4:
+        case VK_OEM_5: case VK_OEM_6: case VK_OEM_7: case VK_OEM_8:
+        case VK_OEM_102: case VK_MULTIPLY: case VK_ADD: case VK_SUBTRACT:
+        case VK_DECIMAL: case VK_DIVIDE:
             return true;
         default:
             return false;
     }
 }
 
-// Ctrl, Alt or Win — the modifiers that turn a key into a command. Shift is
-// deliberately absent: Shift+letter is a capital letter, not a shortcut.
-static bool hasCommandModifier(DWORD modifiers) {
-    // Bits match modifierMask(): 2=Ctrl 4=Alt 8=Win. Bit 1 (Shift) is not a command.
-    return (modifiers & (0x2 | 0x4 | 0x8)) != 0;
+static bool isModifierKey(DWORD vk) {
+    return vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU ||
+           vk == VK_LWIN || vk == VK_RWIN;
+}
+
+// Ctrl, Alt or Win make any base key a shortcut. Function/navigation keys and the
+// space bar stand on their own. A bare letter, digit or punctuation key is typing.
+static bool earnsBadge(DWORD vk, DWORD mods) {
+    if (isModifierKey(vk)) return true;
+    if (mods & (2 | 4 | 8)) return true; // Ctrl / Alt / Win combos
+    return !isTextKey(vk);               // Space, F1-F24, arrows, Enter, Tab, ...
 }
 
 static LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
@@ -121,10 +135,21 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lP
             // Work out the modifiers first: whether a key counts as a command depends
             // on what was held at this instant, not on the loop's later view (#1633).
             const DWORD mods = modifierMask();
-            // Commands, not text (see the block above): an IME's keystroke and plain
-            // typing are dropped before the repeat filter so a held letter leaves no
-            // trace either.
-            if (vk == VK_PROCESSKEY || (isTypingKey(vk) && !hasCommandModifier(mods))) {
+            // The input method owns this keystroke (see the block above): it is on its
+            // way to a candidate window, so it earns no badge and no JSONL line. The
+            // time is remembered because the space that commits a pinyin candidate
+            // arrives first as a plain space and then as this code.
+            if (vk == VK_PROCESSKEY) {
+                g_lastImeMs.store(nowMs(), std::memory_order_relaxed);
+                return CallNextHookEx(g_keyHook, nCode, wParam, lParam);
+            }
+            // Typing is not a shortcut: bare letters, digits and punctuation earn no
+            // badge, and a space that lands right after the IME spoke is a candidate
+            // commit, not a keystroke.
+            if (!earnsBadge(vk, mods)) {
+                return CallNextHookEx(g_keyHook, nCode, wParam, lParam);
+            }
+            if (vk == VK_SPACE && nowMs() - g_lastImeMs.load(std::memory_order_relaxed) < 600) {
                 return CallNextHookEx(g_keyHook, nCode, wParam, lParam);
             }
             // The LL hook keeps firing while a key is held; the overlay wants one

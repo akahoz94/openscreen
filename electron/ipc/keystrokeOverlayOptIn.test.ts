@@ -91,14 +91,19 @@ describe("keystroke overlay is opt-in", () => {
 		expect(hook).toBeGreaterThan(optIn);
 	});
 
-	it("drops input-method keystrokes and plain typing before they become badges", () => {
-		// The IME owns the keystroke; the letter never reached the app.
+	it("shows shortcuts, function keys and space, and drops plain typing", () => {
+		// The IME owns the keystroke; the letter is on its way to a candidate window.
 		expect(cpp).toContain("vk == VK_PROCESSKEY");
-		// One list of what only ever types text, and the rule that needs a command
-		// modifier before such a key earns a badge.
-		expect(cpp).toContain("static bool isTypingKey(DWORD vk)");
-		expect(cpp).toContain("isTypingKey(vk) && !hasCommandModifier(mods)");
-		// Shift alone must not turn a letter into a "shortcut".
-		expect(cpp).toMatch(/return \(modifiers & \(0x2 \| 0x4 \| 0x8\)\) != 0;/);
+		// Keyviz's default policy: letters, digits and punctuation are text, not
+		// shortcuts, and painting them is what smears typed text across a recording.
+		expect(cpp).toContain("static bool isTextKey(");
+		expect(cpp).toContain("return !isTextKey(vk);");
+		// Ctrl/Alt/Win make any base key a shortcut; bare Shift does not (Shift+A is
+		// a capital letter, which Keyviz suppresses by default too).
+		expect(cpp).toContain("if (mods & (2 | 4 | 8)) return true;");
+		// The space bar was asked for explicitly, so it must stay outside the text set.
+		expect(cpp).toContain("vk == VK_SPACE");
+		// A space that commits a pinyin candidate arrives right after the IME spoke.
+		expect(cpp).toContain("g_lastImeMs");
 	});
 });

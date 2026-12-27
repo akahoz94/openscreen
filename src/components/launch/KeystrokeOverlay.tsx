@@ -21,8 +21,11 @@ const MASK_TO_VK: readonly [number, number][] = [
 ];
 
 /**
- * The keystroke overlay: badges for the keys pressed while a take is live, top-centre
- * of the display being recorded (clear of the HUD). Keydowns arrive live from the Windows sampler's
+ * The keystroke overlay: badges for the keys pressed while a take is live, in one of the
+ * bottom corners of the display being recorded. Bottom is where this belongs — Keyviz
+ * offers "the side from the bottom" and screenkey's --position takes bottom — and the
+ * corners are the only bottom real estate the HUD does not own, since the HUD bar and its
+ * popovers sit at bottom-centre. Keydowns arrive live from the Windows sampler's
  * WH_KEYBOARD_LL hook (`keystroke-overlay-key` via preload); nothing is shown when no
  * take is running, because the window itself only exists then.
  */
@@ -30,6 +33,25 @@ export function KeystrokeOverlay() {
 	const [badges, setBadges] = useState<KeystrokeBadge[]>([]);
 	const heldModifiers = useRef<Set<number>>(new Set());
 	const nextBadgeId = useRef(1);
+	// Read once on mount: the window is recreated for every take, so a change made
+	// between takes is picked up by the next one without a live subscription.
+	const [placement, setPlacement] = useState<"bottom-left" | "bottom-right">("bottom-left");
+
+	useEffect(() => {
+		let cancelled = false;
+		void window.electronAPI
+			?.getRecordingPrefs?.()
+			.then((prefs) => {
+				if (cancelled || !prefs) return;
+				setPlacement(
+					prefs.keystrokeBadgePlacement === "bottom-right" ? "bottom-right" : "bottom-left",
+				);
+			})
+			.catch(() => undefined);
+		return () => {
+			cancelled = true;
+		};
+	}, []);
 
 	useEffect(() => {
 		const timers: ReturnType<typeof setTimeout>[] = [];
@@ -82,10 +104,15 @@ export function KeystrokeOverlay() {
 	}
 
 	return (
-		<div className="w-screen h-screen bg-transparent flex items-start justify-center pt-16 pointer-events-none select-none">
-			{/* Top-centre: the HUD bar and its popovers own the bottom of the display.
-			    Badges used to sit at pb-16 and covered the cursor-mode and record
-			    buttons in the recorded frames. */}
+		<div
+			className={`w-screen h-screen bg-transparent flex items-end pointer-events-none select-none px-12 pb-14 ${
+				placement === "bottom-right" ? "justify-end" : "justify-start"
+			}`}
+		>
+			{/* Bottom corners: the HUD bar and its popovers own the bottom centre, and a
+			    badge strip across the top used to cover the first line of whatever was
+			    being demonstrated. 48 px in from the side and 56 px up keeps the strip off
+			    the taskbar and the window edges. */}
 			<div className="flex items-center gap-2">
 				{badges.map((badge) => (
 					<div key={badge.id} className="keystroke-badge">

@@ -28,6 +28,7 @@ const defaults: RecordingPrefs = {
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
 	keystrokeOverlayInVideo: false,
+	keystrokeBadgePlacement: "bottom-left",
 	splitAudioEnabled: true,
 };
 let dir: string;

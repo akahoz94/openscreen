@@ -49,6 +49,13 @@ export interface RecordingPreferences {
 	 */
 	keystrokeOverlayInVideo: boolean;
 	/**
+	 * Which bottom corner the badges sit in, inside the recorded display. Bottom is
+	 * where every tool of this kind puts them (Keyviz calls it "the side from the
+	 * bottom", screenkey's --position takes bottom); left is the default because the
+	 * bottom-right corner is where Windows puts its notifications and the tray.
+	 */
+	keystrokeBadgePlacement: "bottom-left" | "bottom-right";
+	/**
 	 * Write the microphone and the computer's sound to their own files beside the take
 	 * (Windows). The take's own track keeps the mix either way, so switching this off
 	 * costs the editor's two spare tracks, not the audio.
@@ -75,6 +82,7 @@ export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
 	keystrokeOverlayInVideo: false,
+	keystrokeBadgePlacement: "bottom-left",
 	splitAudioEnabled: true,
 };
 
@@ -179,6 +187,7 @@ function parseRecording(raw: RawSettings): RecordingPreferences {
 			raw.keystrokeOverlayInVideo,
 			DEFAULT_RECORDING_PREFERENCES.keystrokeOverlayInVideo,
 		),
+		keystrokeBadgePlacement: raw.keystrokeBadgePlacement === "bottom-right" ? "bottom-right" : "bottom-left",
 		// Absent from settings files written before the stems were optional, and those
 		// installations have been getting them: a missing key must read as on.
 		splitAudioEnabled: bool(

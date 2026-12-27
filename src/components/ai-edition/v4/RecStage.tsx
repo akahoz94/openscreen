@@ -11,6 +11,7 @@ import {
 	Mic as MicOn,
 	MonitorSmartphone,
 	MousePointer2,
+	MoveHorizontal,
 	Volume2,
 	VolumeX,
 	ZoomIn,
@@ -45,6 +46,7 @@ interface RecordingPrefsState {
 	autoZoomEnabled: boolean;
 	keystrokeOverlayEnabled: boolean;
 	keystrokeOverlayInVideo: boolean;
+	keystrokeBadgePlacement: "bottom-left" | "bottom-right";
 }
 
 const DEFAULT_PREFS: RecordingPrefsState = {
@@ -60,6 +62,7 @@ const DEFAULT_PREFS: RecordingPrefsState = {
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
 	keystrokeOverlayInVideo: false,
+	keystrokeBadgePlacement: "bottom-left",
 };
 
 /** The last segment of a Windows or POSIX path; a drive root keeps its letter. */
@@ -663,6 +666,44 @@ export function RecStage({
 											? t("rec.on")
 											: t("rec.off")
 										: t("rec.keystrokeOverlayUnavailable")}
+								</button>
+							</Tooltip>
+						</div>
+					) : null}
+
+					{/* Where the badges sit. Bottom, and one of the corners: every tool of
+					    this kind anchors them to the bottom edge (Keyviz "choose the side
+					    from the bottom", screenkey --position bottom), and the corners are
+					    the only part of the bottom edge the HUD does not cover. Keyviz
+					    defaults to centre and lets you move the strip; here it is a
+					    left/right choice so the row stays one button wide. */}
+					{platform === "win32" && prefs.keystrokeOverlayEnabled ? (
+						<div className={styles.recRow}>
+							<div
+								id={rowLabelId("keystrokeBadgePlacement")}
+								className={styles.recRowLabel}
+							>
+								<MoveHorizontal size={15} />
+								{t("rec.keystrokePlacement")}
+							</div>
+							<Tooltip content={t("rec.keystrokePlacementTip")} side="top">
+								<button
+									type="button"
+									data-testid="rec-keystroke-placement-button"
+									className={styles.recToggleBtn}
+									aria-labelledby={rowLabelId("keystrokeBadgePlacement")}
+									onClick={() =>
+										updatePrefs({
+											keystrokeBadgePlacement:
+												prefs.keystrokeBadgePlacement === "bottom-left"
+													? "bottom-right"
+													: "bottom-left",
+										})
+									}
+								>
+									{prefs.keystrokeBadgePlacement === "bottom-right"
+										? t("rec.keystrokePlacementRight")
+										: t("rec.keystrokePlacementLeft")}
 								</button>
 							</Tooltip>
 						</div>
