@@ -30,12 +30,15 @@ describe("keystroke overlay is opt-in", () => {
 		expect(defaults).toMatch(/keystrokeOverlayEnabled: false/);
 		// handlers.ts carries the mirrored RecordingPrefs default.
 		expect(types).toMatch(/keystrokeOverlayEnabled: false/);
+		// Burned-in badges are the dangerous half: off, and only ever by request.
+		expect(defaults).toMatch(/keystrokeOverlayInVideo: false/);
+		expect(types).toMatch(/keystrokeOverlayInVideo: false/);
 	});
 
 	it("only starts the overlay and hook when the option is on", () => {
 		const register = handlers.slice(handlers.indexOf("const setAppRecording"));
 		const gate = register.slice(0, register.indexOf("const appSettings"));
-		expect(gate).toContain("recordingPrefs.get().keystrokeOverlayEnabled");
+		expect(gate).toContain("keystrokePrefs.keystrokeOverlayEnabled");
 		// Protection must really apply, else badges (passwords included) land in the video.
 		expect(gate).toContain("!keystrokeOverlayBlocker()");
 		expect(gate).toContain("showKeystrokeOverlay");
@@ -43,6 +46,18 @@ describe("keystroke overlay is opt-in", () => {
 		// Stop always tears down, even if the toggle was switched off mid-take.
 		expect(gate).toContain("hideKeystrokeOverlay");
 		expect(gate).toContain("stopKeystrokeKeyCapture");
+	});
+
+	it("hands the in-video answer to the overlay so it is built the right way", () => {
+		const register = handlers.slice(handlers.indexOf("const setAppRecording"));
+		const gate = register.slice(0, register.indexOf("const appSettings"));
+		expect(gate).toContain("keystrokePrefs.keystrokeOverlayInVideo");
+	});
+
+	it("stops treating protection as a blocker once the badges belong in the video", () => {
+		const blocker = handlers.slice(handlers.indexOf("export function keystrokeOverlayBlocker"));
+		const body = blocker.slice(0, blocker.indexOf("\n}\n"));
+		expect(body).toContain("if (keystrokeInVideoEnabled) return null;");
 	});
 
 	it("gates the cursor session's key callback on the option", () => {
@@ -74,5 +89,16 @@ describe("keystroke overlay is opt-in", () => {
 		expect(optIn, "no captureKeys branch").toBeGreaterThan(-1);
 		expect(hook, "no keyboard hook").toBeGreaterThan(-1);
 		expect(hook).toBeGreaterThan(optIn);
+	});
+
+	it("drops input-method keystrokes and plain typing before they become badges", () => {
+		// The IME owns the keystroke; the letter never reached the app.
+		expect(cpp).toContain("vk == VK_PROCESSKEY");
+		// One list of what only ever types text, and the rule that needs a command
+		// modifier before such a key earns a badge.
+		expect(cpp).toContain("static bool isTypingKey(DWORD vk)");
+		expect(cpp).toContain("isTypingKey(vk) && !hasCommandModifier(mods)");
+		// Shift alone must not turn a letter into a "shortcut".
+		expect(cpp).toMatch(/return \(modifiers & \(0x2 \| 0x4 \| 0x8\)\) != 0;/);
 	});
 });

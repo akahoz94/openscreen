@@ -34,6 +34,17 @@ static std::mutex         g_stdoutMtx;
 // the queue and writes the JSONL lines. ponytail: the repeat filter is one
 // atomic, so alternating two held keys re-queues a repeat of the first one;
 // a per-key down set is the upgrade if that ever matters.
+//
+// What earns a badge: commands, not text. A shortcut demo wants "Ctrl + S"; it
+// does not want the filename typed after it, and it certainly does not want the
+// pinyin of a Chinese word painted across the tutorial. Two families are dropped
+// at the hook, so they never reach the overlay or the JSONL:
+//   * VK_PROCESSKEY — what a low-level hook sees when an IME owns the keystroke.
+//     The letter went to the input method, not to the app.
+//   * printable keys with no Ctrl/Alt/Win held: letters, digits, space, OEM
+//     punctuation, the numpad. Shift does not count — Shift+A is typing "A".
+// Everything else (F-keys, arrows, Esc, Tab, Enter, Delete, PgUp/PgDn, any combo
+// with Ctrl/Alt/Win) is a command and passes.
 // ─────────────────────────────────────────────────────────────────────────────
 static HHOOK              g_keyHook     = nullptr;
 static std::mutex         g_keyMtx;
@@ -70,6 +81,30 @@ static DWORD modifierMask() {
     return mask;
 }
 
+// True for the keys that only ever type text. Kept separate from the hook so the
+// rule reads as one list instead of being spread through the callback.
+static bool isTypingKey(DWORD vk) {
+    if (vk >= 'A' && vk <= 'Z') return true;              // 0x41..0x5A
+    if (vk >= '0' && vk <= '9') return true;              // 0x30..0x39
+    if (vk >= VK_NUMPAD0 && vk <= VK_DIVIDE) return true; // 0x60..0x6F
+    switch (vk) {
+        case VK_SPACE: case VK_OEM_1: case VK_OEM_PLUS: case VK_OEM_COMMA:
+        case VK_OEM_MINUS: case VK_OEM_PERIOD: case VK_OEM_2: case VK_OEM_3:
+        case VK_OEM_4: case VK_OEM_5: case VK_OEM_6: case VK_OEM_7: case VK_OEM_8:
+        case VK_OEM_102:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Ctrl, Alt or Win — the modifiers that turn a key into a command. Shift is
+// deliberately absent: Shift+letter is a capital letter, not a shortcut.
+static bool hasCommandModifier(DWORD modifiers) {
+    // Bits match modifierMask(): 2=Ctrl 4=Alt 8=Win. Bit 1 (Shift) is not a command.
+    return (modifiers & (0x2 | 0x4 | 0x8)) != 0;
+}
+
 static LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode >= 0) {
         if      (wParam == WM_LBUTTONDOWN) g_leftDownCount.fetch_add(1, std::memory_order_relaxed);
@@ -83,6 +118,15 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lP
         const KBDLLHOOKSTRUCT* info = reinterpret_cast<KBDLLHOOKSTRUCT*>(lParam);
         if (info && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN)) {
             const DWORD vk = normalizeModifierVk(info->vkCode);
+            // Work out the modifiers first: whether a key counts as a command depends
+            // on what was held at this instant, not on the loop's later view (#1633).
+            const DWORD mods = modifierMask();
+            // Commands, not text (see the block above): an IME's keystroke and plain
+            // typing are dropped before the repeat filter so a held letter leaves no
+            // trace either.
+            if (vk == VK_PROCESSKEY || (isTypingKey(vk) && !hasCommandModifier(mods))) {
+                return CallNextHookEx(g_keyHook, nCode, wParam, lParam);
+            }
             // The LL hook keeps firing while a key is held; the overlay wants one
             // badge per press, so only a change of key passes the filter. The
             // normalised code is used so L/R variants of a modifier do not count
@@ -90,7 +134,6 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lP
             if (g_lastKeyDown.exchange(vk, std::memory_order_relaxed) != vk) {
                 // Capture the modifier state here, at event time, not when the
                 // sampling loop drains the queue (#1633).
-                const DWORD mods = modifierMask();
                 std::lock_guard<std::mutex> lock(g_keyMtx);
                 g_keyQueue.push_back({vk, mods});
             }

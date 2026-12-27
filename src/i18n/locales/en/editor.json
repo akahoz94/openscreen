@@ -123,6 +123,8 @@
 		"keystrokeOverlayTip": "Shows a live badge for each key during recording, on the recorded display. Off by default: it observes every key you type while recording.",
 		"keystrokeOverlayUnavailable": "Unavailable",
 		"keystrokeOverlayUnavailableTip": "Key badges would be saved into the video on this system: Windows 11 22H2 or later is required, with content protection enabled (do not set OPENSCREEN_DISABLE_CONTENT_PROTECTION=1).",
+			"keystrokeOverlayInVideo": "In the video",
+			"keystrokeOverlayInVideoTip": "Bake the badges into the recording. Every key pressed during the take stays in the file, passwords included, and cannot be removed afterwards — keep it on for shortcut demos, turn it off before recording anything else.",
 		"hideDesktopIcons": "Hide desktop icons",
 		"hideDesktopIconsHintMac": "Leaves the desktop icons out of screen recordings. They stay on your desktop.",
 		"hideDesktopIconsHintWindows": "Covers the desktop icons while you record. They return when it stops.",

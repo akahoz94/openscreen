@@ -775,6 +775,12 @@ export interface RecordingPrefs {
 	/** Live keystroke badges on the recorded display (win32). Opt-in: the hook sees every key. */
 	keystrokeOverlayEnabled: boolean;
 	/**
+	 * Let those badges land in the saved video rather than only on the recorder's screen.
+	 * Off by default: every key pressed during the take, passwords included, is written
+	 * into the file, and nothing can take that back afterwards.
+	 */
+	keystrokeOverlayInVideo: boolean;
+	/**
 	 * Record the microphone and the computer's sound to their own files beside the take,
 	 * so the editor can offer them as separate tracks. Off records the mix only.
 	 */
@@ -795,6 +801,7 @@ const defaultRecordingPrefs: RecordingPrefs = {
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
+	keystrokeOverlayInVideo: false,
 	// On: a settings file written before the switch existed belongs to an installation
 	// that has been getting the stems, and stop-starting them on upgrade would be worse
 	// than a take that costs a little disk.
@@ -862,6 +869,9 @@ let cursorRecordingSession: CursorRecordingSession | null = null;
  * those helpers can decide whether to install the low-level keyboard hook.
  */
 let keystrokeKeysEnabled = false;
+/** Module-level mirror of `keystrokeOverlayInVideo`: when the badges are meant to be in
+ *  the take, the protection pre-flight stops gating anything. */
+let keystrokeInVideoEnabled = false;
 
 /**
  * The overlay is click-through, so on Windows before 11 22H2 (or with the
@@ -873,6 +883,9 @@ let keystrokeKeysEnabled = false;
 export type KeystrokeOverlayBlocker = ContentProtectionBlocker | "unsupported-platform";
 export function keystrokeOverlayBlocker(): KeystrokeOverlayBlocker | null {
 	if (process.platform !== "win32") return "unsupported-platform";
+	// Asked for in the video: nothing to protect, so nothing can block. The badges are
+	// then written into the take on purpose, on any Windows the hook runs on.
+	if (keystrokeInVideoEnabled) return null;
 	return contentProtectionBlocker(true);
 }
 
@@ -2271,8 +2284,12 @@ export function registerIpcHandlers(
 		// Opt-in via `keystrokeOverlayEnabled`: the low-level hook observes every key
 		// typed during a take, so it is off by default and installed only on request.
 		if (process.platform === "win32") {
-			if (recording && recordingPrefs.get().keystrokeOverlayEnabled && !keystrokeOverlayBlocker()) {
-				void showKeystrokeOverlay(takeRecordingBounds ?? getSelectedSourceBounds());
+			const keystrokePrefs = recordingPrefs.get();
+			if (recording && keystrokePrefs.keystrokeOverlayEnabled && !keystrokeOverlayBlocker()) {
+				void showKeystrokeOverlay(
+					takeRecordingBounds ?? getSelectedSourceBounds(),
+					keystrokePrefs.keystrokeOverlayInVideo,
+				);
 				// The keystroke overlay needs the native keyboard hook in every cursor
 				// mode. In editable-overlay mode the cursor session already carries it;
 				// otherwise (system cursor) no session is running, so start a
@@ -2616,6 +2633,7 @@ export function registerIpcHandlers(
 			// Keep the module-level mirror in step with the durable setting, so a
 			// cursor session created on the next take installs the hook only if asked
 			// AND the overlay's content protection will actually take effect.
+			keystrokeInVideoEnabled = next.keystrokeOverlayInVideo;
 			keystrokeKeysEnabled = next.keystrokeOverlayEnabled && !keystrokeOverlayBlocker();
 			// Apple's picker bakes the exclusions into the filter it hands back, so a pick made
 			// before "Hide desktop icons" changed would still record the desktop the old way.
@@ -2638,6 +2656,7 @@ export function registerIpcHandlers(
 	);
 	// Seed the mirror from the persisted value: onChange only fires on later edits,
 	// so without this a restored "on" setting would still skip the hook on startup.
+	keystrokeInVideoEnabled = recordingPrefs.get().keystrokeOverlayInVideo;
 	keystrokeKeysEnabled = recordingPrefs.get().keystrokeOverlayEnabled && !keystrokeOverlayBlocker();
 
 	// One-shot capability query for the Record-mode row: the same pre-flight check

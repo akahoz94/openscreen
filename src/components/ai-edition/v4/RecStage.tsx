@@ -2,6 +2,7 @@ import {
 	Camera,
 	CameraOff,
 	ChevronDown,
+	Film,
 	FolderOpen,
 	Keyboard,
 	LayoutGrid,
@@ -43,6 +44,7 @@ interface RecordingPrefsState {
 	hideDesktopIcons: boolean;
 	autoZoomEnabled: boolean;
 	keystrokeOverlayEnabled: boolean;
+	keystrokeOverlayInVideo: boolean;
 }
 
 const DEFAULT_PREFS: RecordingPrefsState = {
@@ -57,6 +59,7 @@ const DEFAULT_PREFS: RecordingPrefsState = {
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
+	keystrokeOverlayInVideo: false,
 };
 
 /** The last segment of a Windows or POSIX path; a drive root keeps its letter. */
@@ -342,6 +345,11 @@ export function RecStage({
 	const editableCursor = prefs.cursorCaptureMode === "editable-overlay";
 	const editableCursorAvailable = useEditableCursorAvailable();
 	const keystrokeOverlayAvailable = useKeystrokeOverlayAvailability();
+	// Badges in the video is the other way to be usable: the protection pre-flight only
+	// ever asked whether they could be kept OUT of the take, and this switch says they
+	// are wanted IN it. Read from the prefs rather than re-querying, so flipping the
+	// switch below un-greys this row in the same frame.
+	const keystrokeUsable = keystrokeOverlayAvailable.available || prefs.keystrokeOverlayInVideo;
 	// Names for the On/Off pills: the row label is the accessible name, and `aria-pressed` says
 	// which state it is in. A pill named "On" or "Off" says which control it is nowhere.
 	const rowLabels = useId();
@@ -619,9 +627,12 @@ export function RecStage({
 						</div>
 					) : null}
 
-					{/* Keystroke badges are a live hint for the recorder. Windows-only, opt-in,
-					    and only offered where content protection really keeps them out of the
-					    take — otherwise a password typed during a take would be saved. */}
+					{/* Keystroke badges: Windows-only and opt-in, because the low-level hook
+					    observes every key typed while recording. Where content protection
+					    cannot keep them out of the take the row says so instead of
+					    offering a setting that would save a password into the video —
+					    unless the user asked for the badges in the video, which makes
+					    that protection unnecessary. */}
 					{platform === "win32" ? (
 						<div className={styles.recRow}>
 							<div id={rowLabelId("keystrokeOverlay")} className={styles.recRowLabel}>
@@ -630,7 +641,7 @@ export function RecStage({
 							</div>
 							<Tooltip
 								content={
-									keystrokeOverlayAvailable.available
+									keystrokeUsable
 										? t("rec.keystrokeOverlayTip")
 										: t("rec.keystrokeOverlayUnavailableTip")
 								}
@@ -642,16 +653,47 @@ export function RecStage({
 									className={`${styles.recToggleBtn}${prefs.keystrokeOverlayEnabled ? ` ${styles.on}` : ""}`}
 									aria-labelledby={rowLabelId("keystrokeOverlay")}
 									aria-pressed={prefs.keystrokeOverlayEnabled}
-									disabled={!keystrokeOverlayAvailable.available}
+									disabled={!keystrokeUsable}
 									onClick={() =>
 										updatePrefs({ keystrokeOverlayEnabled: !prefs.keystrokeOverlayEnabled })
 									}
 								>
-									{keystrokeOverlayAvailable.available
+									{keystrokeUsable
 										? prefs.keystrokeOverlayEnabled
 											? t("rec.on")
 											: t("rec.off")
 										: t("rec.keystrokeOverlayUnavailable")}
+								</button>
+							</Tooltip>
+						</div>
+					) : null}
+
+					{/* The badges were kept out of the take on purpose; this row is the user
+					    overruling that for a shortcut demo. Only offered once the badges are
+					    actually on, since it changes nothing on its own. */}
+					{platform === "win32" && prefs.keystrokeOverlayEnabled ? (
+						<div className={styles.recRow}>
+							<div
+								id={rowLabelId("keystrokeOverlayInVideo")}
+								className={styles.recRowLabel}
+							>
+								<Film size={15} />
+								{t("rec.keystrokeOverlayInVideo")}
+							</div>
+							<Tooltip content={t("rec.keystrokeOverlayInVideoTip")} side="top">
+								<button
+									type="button"
+									data-testid="rec-keystroke-in-video-button"
+									className={`${styles.recToggleBtn}${prefs.keystrokeOverlayInVideo ? ` ${styles.on}` : ""}`}
+									aria-labelledby={rowLabelId("keystrokeOverlayInVideo")}
+									aria-pressed={prefs.keystrokeOverlayInVideo}
+									onClick={() =>
+										updatePrefs({
+											keystrokeOverlayInVideo: !prefs.keystrokeOverlayInVideo,
+										})
+									}
+								>
+									{prefs.keystrokeOverlayInVideo ? t("rec.on") : t("rec.off")}
 								</button>
 							</Tooltip>
 						</div>

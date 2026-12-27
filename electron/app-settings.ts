@@ -41,6 +41,14 @@ export interface RecordingPreferences {
 	 */
 	keystrokeOverlayEnabled: boolean;
 	/**
+	 * Let the keystroke badges land in the saved video instead of only on the recorder's
+	 * own screen. Off by default, because it means every key pressed during the take is
+	 * written into the file — passwords included — and no content protection can take it
+	 * back afterwards. Turning it on is what makes the overlay work on systems where the
+	 * click-through protection cannot be applied at all.
+	 */
+	keystrokeOverlayInVideo: boolean;
+	/**
 	 * Write the microphone and the computer's sound to their own files beside the take
 	 * (Windows). The take's own track keeps the mix either way, so switching this off
 	 * costs the editor's two spare tracks, not the audio.
@@ -66,6 +74,7 @@ export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
+	keystrokeOverlayInVideo: false,
 	splitAudioEnabled: true,
 };
 
@@ -163,6 +172,12 @@ function parseRecording(raw: RawSettings): RecordingPreferences {
 		keystrokeOverlayEnabled: bool(
 			raw.keystrokeOverlayEnabled,
 			DEFAULT_RECORDING_PREFERENCES.keystrokeOverlayEnabled,
+		),
+		// Absent from settings written before the badges could be burned in, and every such
+		// installation was recording takes the badges stayed out of: a missing key is off.
+		keystrokeOverlayInVideo: bool(
+			raw.keystrokeOverlayInVideo,
+			DEFAULT_RECORDING_PREFERENCES.keystrokeOverlayInVideo,
 		),
 		// Absent from settings files written before the stems were optional, and those
 		// installations have been getting them: a missing key must read as on.

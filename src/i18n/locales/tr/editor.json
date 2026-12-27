@@ -123,6 +123,8 @@
 		"keystrokeOverlayTip": "Shows a live badge for each key during recording, on the recorded display. Off by default: it observes every key you type while recording.",
 		"keystrokeOverlayUnavailable": "Unavailable",
 		"keystrokeOverlayUnavailableTip": "Key badges would be saved into the video on this system: Windows 11 22H2 or later is required, with content protection enabled (do not set OPENSCREEN_DISABLE_CONTENT_PROTECTION=1).",
+			"keystrokeOverlayInVideo": "Videoda",
+			"keystrokeOverlayInVideoTip": "Tuş rozetlerini kayda işler. Kayıt sırasında basılan her tuş, parolalar dahil, dosyada kalır ve sonradan silinemez — kısayol gösterimleri için açık bırakın, başka bir şey kaydetmeden önce kapatın.",
 		"hideDesktopIcons": "Masaüstü simgelerini gizle",
 		"hideDesktopIconsHintMac": "Masaüstü simgelerini ekran kayıtlarının dışında bırakır. Masaüstünüzde kalırlar.",
 		"hideDesktopIconsHintWindows": "Kayıt sırasında masaüstü simgelerini örter. Kayıt bitince geri gelirler.",

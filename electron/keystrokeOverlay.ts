@@ -14,10 +14,18 @@ let overlayWindow: BrowserWindow | null = null;
 // including callers that receive an already-created window still mid-load. Without
 // this, a second recording start could showInactive an unpainted window (#1633).
 let overlayReady: Promise<void> | null = null;
+// Whether the window that exists right now was built to be captured. A take that
+// changes the answer (the user flips the switch between takes) gets a fresh window
+// rather than a protected one that silently stays out of the video.
+let overlayInVideo = false;
 
-async function ensureOverlayWindow(): Promise<BrowserWindow | null> {
+async function ensureOverlayWindow(inVideo: boolean): Promise<BrowserWindow | null> {
+	if (overlayWindow && !overlayWindow.isDestroyed() && inVideo !== overlayInVideo) {
+		hideKeystrokeOverlay();
+	}
 	if (!overlayWindow || overlayWindow.isDestroyed()) {
-		overlayWindow = createKeystrokeOverlayWindow();
+		overlayWindow = createKeystrokeOverlayWindow(inVideo);
+		overlayInVideo = inVideo;
 		if (overlayWindow.isDestroyed()) {
 			overlayWindow = null;
 			return null;
@@ -59,8 +67,10 @@ async function ensureOverlayWindow(): Promise<BrowserWindow | null> {
 	return awaited;
 }
 
-export async function showKeystrokeOverlay(bounds: Rectangle): Promise<void> {
-	const win = await ensureOverlayWindow();
+/** `inVideo` comes from the recording preference of the same name: true means the take
+ *  is supposed to contain the badges, so the window is created without protection. */
+export async function showKeystrokeOverlay(bounds: Rectangle, inVideo = false): Promise<void> {
+	const win = await ensureOverlayWindow(inVideo);
 	if (!win || win.isDestroyed()) {
 		return;
 	}
@@ -75,6 +85,7 @@ export function hideKeystrokeOverlay(): void {
 	const win = overlayWindow;
 	overlayWindow = null;
 	overlayReady = null;
+	overlayInVideo = false;
 	if (win && !win.isDestroyed()) {
 		win.destroy();
 	}

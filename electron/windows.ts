@@ -977,8 +977,13 @@ export function createCountdownOverlayWindow(): BrowserWindow {
  * visible DURING the capture, so content protection is what keeps it out of the video —
  * same trade as the HUD: on Windows before 11 22H2 the protection has to go, and the
  * badges would land in the recording (see applyContentProtection).
+ *
+ * `inVideo` inverts that on purpose: the user asked for the badges to be part of the
+ * take (a shortcut demo), so the window is left unprotected and the recorder captures
+ * it. Nothing else changes — it is still click-through, still top-most, still only
+ * alive while a take runs.
  */
-export function createKeystrokeOverlayWindow(): BrowserWindow {
+export function createKeystrokeOverlayWindow(inVideo = false): BrowserWindow {
 	const win = new BrowserWindow({
 		width: 480,
 		height: 200,
@@ -1001,7 +1006,15 @@ export function createKeystrokeOverlayWindow(): BrowserWindow {
 	});
 
 	win.setIgnoreMouseEvents(true);
-	applyContentProtection(win, "keystroke overlay", { clickThrough: true });
+	if (inVideo) {
+		console.warn(
+			"[content-protection] OFF for the keystroke overlay — its badges are meant to be " +
+				"in the recording (Show keystrokes → In the video), so every key pressed during " +
+				"a take, including passwords, will be saved into the file.",
+		);
+	} else {
+		applyContentProtection(win, "keystroke overlay", { clickThrough: true });
+	}
 	keepAlwaysOnTop(win);
 
 	if (VITE_DEV_SERVER_URL) {
