@@ -2154,16 +2154,27 @@ fn overlay_external_track(programme: &mut PlanarPcm, track: &SceneAudioTrack, du
     // decoding it only wastes time and memory — a three-hour track placed at
     // second 9 of a ten-second export must not buffer three hours of PCM.
     let remaining_sec = (programme_len - offset) as f64 / AUDIO_OUTPUT_SAMPLE_RATE as f64;
-    let trim_end = trim_end_full.min(trim_start + remaining_sec);
+    // Narration overlays follow the same 0.25–16× range as the screen.
+    let rate = track
+        .playback_rate
+        .filter(|r| r.is_finite() && *r > 0.0)
+        .unwrap_or(1.0)
+        .clamp(0.25, 16.0);
+    let trim_end = trim_end_full.min(trim_start + remaining_sec * rate);
     // The track's own length, before that cap. The fades belong to the track, not to
     // whatever the programme had room for — capping first and measuring after is what
     // made a fade-out ramp down at the truncation point instead of at the real end.
     let full_len =
-        ((trim_end_full - trim_start).max(0.0) * AUDIO_OUTPUT_SAMPLE_RATE as f64) as usize;
+        ((trim_end_full - trim_start).max(0.0) / rate * AUDIO_OUTPUT_SAMPLE_RATE as f64) as usize;
     if trim_end <= trim_start {
         return;
     }
     let decoded = match decode_clip_audio(&track.path, trim_start, trim_end) {
+        Ok(Some(pcm)) if rate != 1.0 => {
+            let samples = ((trim_end - trim_start) / rate * AUDIO_OUTPUT_SAMPLE_RATE as f64)
+                .round() as usize;
+            stretch_pcm_to_length(&pcm, samples.min(programme_len - offset))
+        }
         Ok(Some(pcm)) => pcm,
         _ => return,
     };

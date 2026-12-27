@@ -196,6 +196,10 @@ export interface ProjectState {
 			durationSec?: number;
 			/** Timeline span, when it should differ from the source duration. */
 			spanSec?: number;
+			/** Attach the track silent (see `createAudioTrack`). */
+			muted?: boolean;
+			/** Ride the picture's speed regions (see `audioTrackSchema.followsSpeed`). */
+			followsSpeed?: boolean;
 		},
 	) => Promise<string | null>;
 	setSelectedAudioTrackId: (id: string | null) => void;
@@ -444,7 +448,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 				// "Add audio track" import.
 				if (camera.success && camera.micAudioPath && addedAsset.kind === "video") {
 					const micAsset = await get().addAudioAsset(camera.micAudioPath, "Microphone");
-					if (micAsset) await get().addAudioTrack(micAsset.id, 0, { kind: "voiceover" });
+					if (micAsset)
+						await get().addAudioTrack(micAsset.id, 0, {
+							kind: "voiceover",
+							// Silent, because the take's own track already carries the mix the
+							// user recorded with. This is the spare they unmute when they want
+							// the voice on its own (or the mix pulled down under it).
+							muted: true,
+							// The sidecar was cut from the recording's own clock, so a speed
+							// region has to stretch it exactly as far as it stretches the
+							// picture's own audio — otherwise it drifts by the region's length.
+							followsSpeed: true,
+						});
 				}
 				// success:false just means no camera was found for this asset —
 				// the normal case for a plain imported video. Nothing to surface.
@@ -577,6 +592,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 			durationSec: options?.durationSec ?? asset.durationSec ?? 0,
 			kind: options?.kind,
 			spanSec: options?.spanSec,
+			muted: options?.muted,
+			followsSpeed: options?.followsSpeed,
 			// Default to the playhead (RAW/document timeline seconds — the clock the
 			// ruler and playhead use, NOT the trim-compressed output programme),
 			// matching the timeline hook's placement. A voiceover passes the playhead

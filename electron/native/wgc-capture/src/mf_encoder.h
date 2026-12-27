@@ -341,6 +341,10 @@ public:
 
 private:
     Microsoft::WRL::ComPtr<IMFSinkWriter> sinkWriter_;
+    // Held for the same reason MFEncoder holds them: a sink writer built on a
+    // media sink owns neither, so dropping the writer alone leaves the file open.
+    Microsoft::WRL::ComPtr<IMFMediaSink> mediaSink_;
+    Microsoft::WRL::ComPtr<IMFByteStream> byteStream_;
     DWORD streamIndex_ = 0;
     bool finalized_ = false;
 };

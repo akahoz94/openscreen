@@ -839,6 +839,9 @@ pub struct SceneAudioTrack {
     pub trim_start_sec: f64,
     #[serde(default)]
     pub trim_end_sec: Option<f64>,
+    /// Clip-bound narration follows the host's speed. Older tracks stay at 1×.
+    #[serde(default)]
+    pub playback_rate: Option<f64>,
     /// Ramp lengths at this entry's own edges, in seconds. The app puts them only
     /// on the pieces that touch the track's real start and end, so a split or
     /// looping track fades once instead of at every cut or repeat.

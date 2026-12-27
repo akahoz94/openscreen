@@ -1160,7 +1160,7 @@ export function VirtualPreview({
 				// keeps the bed's treatment — step 6 of #560 refuses that combination, and
 				// inventing semantics for it would be the worse answer.
 				const takePieces =
-					track.kind === "voiceover" && !track.loop
+					track.followsSpeed || (track.kind === "voiceover" && !track.loop)
 						? takePiecesRef.current.get(trackGroupId(track))
 						: undefined;
 				const trackTarget = takePieces
@@ -1187,7 +1187,23 @@ export function VirtualPreview({
 				// sums it into the programme at 1× — speed regions stretch clip PCM only,
 				// never the imported track — so following `v.playbackRate` would pitch a
 				// voiceover up under a 2× region and finish it early, diverging from export.
-				if (el.playbackRate !== 1) el.playbackRate = 1;
+				//
+				// A track that FOLLOWS the speed is the exception, and only because the
+				// export stretches it too: the take's own microphone stem shares the
+				// recording's clock, so it is stretched by the region's rate on both sides
+				// (`SceneAudioTrack::playback_rate`) and lands on the same words either way.
+				// `takePlaybackAt` keeps its file position on the raw ruler regardless, so
+				// the rate is the only thing left to match.
+				const desiredRate = track.followsSpeed
+					? Math.min(
+							findActiveSpeedRegion(
+								speedRegionsRef.current,
+								Math.round(virtualTimeSecRef.current * 1000),
+							)?.speed ?? 1,
+							MAX_NATIVE_PLAYBACK_RATE,
+						)
+					: 1;
+				if (el.playbackRate !== desiredRate) el.playbackRate = desiredRate;
 				// A voiceover is voice: levelled like the recording, its own gain trimming from
 				// there — the sum `mix_external_tracks` applies. A music bed is not levelled; it
 				// ducks under the voice instead.

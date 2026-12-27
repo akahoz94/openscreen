@@ -599,6 +599,13 @@ export interface SceneDescription {
 		fadeOutSec: number;
 		/** A voiceover is voice: the export levels it like the recording's own audio. */
 		kind: AxcutAudioTrack["kind"];
+		/**
+		 * The rate this entry is played at, when it follows the picture's speed. The
+		 * compositor time-stretches the window by it before summing (`playback_rate`),
+		 * so `(trimEndSec - trimStartSec) / playbackRate` is how long the entry lasts on
+		 * the programme. Omitted at 1×.
+		 */
+		playbackRate?: number;
 	}>;
 	/**
 	 * The "mouse clicks" toggle (see `src/lib/ai-edition/clickSound.ts`): the recorded clicks as
@@ -1000,20 +1007,100 @@ export function buildSceneDescription(
 			// file the take covers, which is the honest fallback once the cuts are taken out.
 			const voWindowSec =
 				sourceDurationSec > 0 ? Math.max(0, sourceDurationSec - offsetSec) : rawSpanSec;
-			const kept = takeProgramme(track, removed)
+			// Each surviving cut stretch, kept next to the entry it produced: a
+			// speed-following take needs the RAW coordinates back to be divided again.
+			const keptPieces = takeProgramme(track, removed)
 				.filter((piece) => piece.kind === "play")
 				.map((piece) => ({
-					...base,
-					startSec: projectRawTimelineSecToPlayback(
-						projectedClips,
-						document.timeline.trimRanges,
-						piece.rawStartSec,
-						rawSpeedRegions,
-					),
-					trimStartSec: piece.sourceStartSec,
-					trimEndSec: Math.min(offsetSec + voWindowSec, piece.sourceEndSec),
+					piece,
+					entry: {
+						...base,
+						startSec: projectRawTimelineSecToPlayback(
+							projectedClips,
+							document.timeline.trimRanges,
+							piece.rawStartSec,
+							rawSpeedRegions,
+						),
+						trimStartSec: piece.sourceStartSec,
+						trimEndSec: Math.min(offsetSec + voWindowSec, piece.sourceEndSec),
+					},
 				}))
-				.filter((entry) => entry.trimEndSec > entry.trimStartSec);
+				.filter(({ entry }) => entry.trimEndSec > entry.trimStartSec);
+			const kept = keptPieces.map(({ entry }) => entry);
+			// A take that follows the picture's speed is the ONE track cut from the
+			// recording's own clock (the microphone stem), so it must be divided at every
+			// speed edge and each stretch handed to the compositor at that stretch's rate
+			// — `overlay_external_track` time-stretches it by `playback_rate`, the same
+			// WSOLA the programme's own audio goes through. Placed at 1× instead, it would
+			// fall a whole region's length behind the picture and never catch up.
+			if (track.followsSpeed) {
+				const rateAt = (rawSec: number): number => {
+					const rawMs = rawSec * 1000;
+					// Overlapping regions are not expected; the first one wins, matching
+					// `findActiveSpeedRegion`.
+					const region = rawSpeedRegions.find(
+						(span) => rawMs >= span.startMs && rawMs < span.endMs,
+					);
+					const rate = region?.speed;
+					return rate && Number.isFinite(rate) && rate > 0 ? rate : 1;
+				};
+				const sliced = keptPieces.flatMap(({ piece, entry }) => {
+					const sourceLimit = Math.min(offsetSec + voWindowSec, piece.sourceEndSec);
+					const edges = [
+						piece.rawStartSec,
+						piece.rawEndSec,
+						...rawSpeedRegions
+							.flatMap((span) => [span.startMs / 1000, span.endMs / 1000])
+							.filter((edge) => edge > piece.rawStartSec && edge < piece.rawEndSec),
+					].sort((a, b) => a - b);
+					return edges.slice(1).map((edge, index) => {
+						const rawStart = edges[index] as number;
+						const playbackRate = rateAt(rawStart);
+						const trimStartSec = Math.min(
+							sourceLimit,
+							piece.sourceStartSec + (rawStart - piece.rawStartSec),
+						);
+						return {
+							...entry,
+							startSec: projectRawTimelineSecToPlayback(
+								projectedClips,
+								document.timeline.trimRanges,
+								rawStart,
+								rawSpeedRegions,
+							),
+							trimStartSec,
+							trimEndSec: Math.min(
+								sourceLimit,
+								piece.sourceStartSec + (edge - piece.rawStartSec),
+							),
+							// 1× is the default and stays omitted, so a take with no speed
+							// region exports byte-identically to one that never followed.
+							...(playbackRate === 1 ? {} : { playbackRate }),
+						};
+					});
+				});
+				return sliced
+					.filter((entry) => entry.trimEndSec > entry.trimStartSec)
+					.map((entry, i, all) => {
+						const next = all[i + 1];
+						// Stop where the next entry starts, measured on the PROGRAMME: at
+						// this entry's rate that gap is that many source seconds, not as many.
+						const trimEndSec = next
+							? Math.min(
+									entry.trimEndSec,
+									entry.trimStartSec +
+										Math.max(0, next.startSec - entry.startSec) *
+											(entry.playbackRate ?? 1),
+								)
+							: entry.trimEndSec;
+						return {
+							...entry,
+							trimEndSec,
+							fadeInSec: i === 0 ? base.fadeInSec : 0,
+							fadeOutSec: i === all.length - 1 ? base.fadeOutSec : 0,
+						};
+					});
+			}
 			// The fades belong to the TAKE's edges, not to every piece a cut left behind.
 			return kept.map((entry, i) => {
 				// A piece plays at 1x, but its head and the next one's are projected through the

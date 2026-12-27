@@ -832,29 +832,87 @@ MicSidecarWriter::~MicSidecarWriter() {
 }
 
 bool MicSidecarWriter::initialize(const std::wstring& outputPath, const AudioInputFormat& format) {
-    Microsoft::WRL::ComPtr<IMFSinkWriter> writer;
-    HRESULT hr = MFCreateSinkWriterFromURL(outputPath.c_str(), nullptr, nullptr, &writer);
-    if (FAILED(hr)) {
-        std::cerr << "ERROR: MFCreateSinkWriterFromURL(mic sidecar) failed (hr=0x"
-                  << std::hex << hr << std::dec << ")" << std::endl;
-        return false;
-    }
-
     Microsoft::WRL::ComPtr<IMFMediaType> outputType;
+    // skipAacRateSnap is false on purpose: the sidecar carries the same encoder
+    // format the mixed track does, and an AAC encoder refuses the rates that snap
+    // removes. A sidecar at a different rate would be one more thing to
+    // reconcile on import.
     if (!buildAacOutputType(format, false, outputType)) {
-        return false;
-    }
-    hr = writer->AddStream(outputType.Get(), &streamIndex_);
-    if (FAILED(hr)) {
-        std::cerr << "ERROR: AddStream(mic sidecar) failed (hr=0x" << std::hex << hr << std::dec << ")"
-                  << std::endl;
+        std::cerr << "WARNING: No usable AAC output type for the microphone sidecar; "
+                  << "recording without it." << std::endl;
         return false;
     }
 
-    // The mixer delivers chunks in the encoder format at unity gain: the raw
-    // microphone, so the editor can apply whatever level it wants later.
+    Microsoft::WRL::ComPtr<IMFAttributes> attributes;
+    if (!succeeded(MFCreateAttributes(&attributes, 1), "MFCreateAttributes(mic sidecar)")) {
+        return false;
+    }
+    // The AAC encoder is a software MFT; asking for hardware transforms here
+    // would only widen what the sink writer may insert.
+    attributes->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, FALSE);
+
+    // Fragmented first, for the reason the take itself uses it: a killed helper
+    // leaves a playable sidecar rather than an unindexed one. A plain MP4 sink
+    // wrote its samples but failed to finalize on the machine this was checked
+    // on, which left a file with no moov -- the take survived, the voice stem did
+    // not. MFCreateFMPEG4MediaSink takes the video type as NULL for audio-only.
+    bool fragmented = false;
+    if (
+        succeeded(
+            MFCreateFile(
+                MF_ACCESSMODE_WRITE,
+                MF_OPENMODE_DELETE_IF_EXIST,
+                MF_FILEFLAGS_NONE,
+                outputPath.c_str(),
+                &byteStream_),
+            "MFCreateFile(mic sidecar)") &&
+        succeeded(
+            MFCreateFMPEG4MediaSink(byteStream_.Get(), nullptr, outputType.Get(), &mediaSink_),
+            "MFCreateFMPEG4MediaSink(mic sidecar)")) {
+        Microsoft::WRL::ComPtr<IMFAttributes> sinkAttributes;
+        if (
+            FAILED(mediaSink_.As(&sinkAttributes)) ||
+            FAILED(sinkAttributes->SetUINT64(MF_MPEG4SINK_MIN_FRAGMENT_DURATION, kFragmentDurationHns))) {
+            std::cerr << "WARNING: Could not set the mic sidecar's fragment duration; "
+                      << "the sink's own interval applies." << std::endl;
+        }
+        if (
+            succeeded(
+                MFCreateSinkWriterFromMediaSink(mediaSink_.Get(), attributes.Get(), &sinkWriter_),
+                "MFCreateSinkWriterFromMediaSink(mic sidecar)") &&
+            resolveStreamSinkIndex(mediaSink_.Get(), MFMediaType_Audio, streamIndex_)) {
+            fragmented = true;
+        } else {
+            // Every failure here is wiped before the plain attempt, not left for
+            // the destructor: the fallback has to open the same path.
+            sinkWriter_.Reset();
+            mediaSink_.Reset();
+            byteStream_.Reset();
+            DeleteFileW(outputPath.c_str());
+        }
+    } else {
+        mediaSink_.Reset();
+        byteStream_.Reset();
+    }
+
+    if (!fragmented) {
+        if (
+            !succeeded(
+                MFCreateSinkWriterFromURL(outputPath.c_str(), nullptr, attributes.Get(), &sinkWriter_),
+                "MFCreateSinkWriterFromURL(mic sidecar)") ||
+            !succeeded(sinkWriter_->AddStream(outputType.Get(), &streamIndex_), "AddStream(mic sidecar)")) {
+            sinkWriter_.Reset();
+            std::cerr << "WARNING: Could not open the microphone sidecar file; "
+                      << "recording without it." << std::endl;
+            return false;
+        }
+    }
+
+    // The mixer delivers chunks in the encoder format, raw: the trim the mixed
+    // track bakes in is exactly what this file exists to escape.
     Microsoft::WRL::ComPtr<IMFMediaType> inputType;
     if (!succeeded(MFCreateMediaType(&inputType), "MFCreateMediaType(mic sidecar input)")) {
+        sinkWriter_.Reset();
         return false;
     }
     inputType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
@@ -863,15 +921,19 @@ bool MicSidecarWriter::initialize(const std::wstring& outputPath, const AudioInp
     inputType->SetUINT32(MF_MT_AUDIO_BLOCK_ALIGNMENT, format.blockAlign);
     inputType->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, format.avgBytesPerSec);
     inputType->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT, TRUE);
-    if (!succeeded(writer->SetInputMediaType(streamIndex_, inputType.Get(), nullptr),
-                   "SetInputMediaType(mic sidecar)")) {
-        return false;
-    }
-    if (!succeeded(writer->BeginWriting(), "BeginWriting(mic sidecar)")) {
+    if (
+        !succeeded(
+            sinkWriter_->SetInputMediaType(streamIndex_, inputType.Get(), nullptr),
+            "SetInputMediaType(mic sidecar)") ||
+        !succeeded(sinkWriter_->BeginWriting(), "BeginWriting(mic sidecar)")) {
+        sinkWriter_.Reset();
+        mediaSink_.Reset();
+        byteStream_.Reset();
+        std::cerr << "WARNING: Could not start the microphone sidecar encoder; "
+                  << "recording without it." << std::endl;
         return false;
     }
 
-    sinkWriter_ = writer;
     return true;
 }
 
@@ -913,11 +975,22 @@ bool MicSidecarWriter::write(const BYTE* data, DWORD byteCount, int64_t timestam
 }
 
 bool MicSidecarWriter::finalize() {
-    if (finalized_ || !sinkWriter_) {
+    if (finalized_) {
         return true;
     }
     finalized_ = true;
-    return succeeded(sinkWriter_->Finalize(), "SinkWriter::Finalize(mic sidecar)");
+    if (!sinkWriter_) {
+        mediaSink_.Reset();
+        byteStream_.Reset();
+        return true;
+    }
+    const bool ok = succeeded(sinkWriter_->Finalize(), "SinkWriter::Finalize(mic sidecar)");
+    // Released in this order, and only after Finalize: the sink writer built on
+    // the media sink owns neither, so the byte stream must outlive both.
+    sinkWriter_.Reset();
+    mediaSink_.Reset();
+    byteStream_.Reset();
+    return ok;
 }
 
 bool MFEncoder::initialize(

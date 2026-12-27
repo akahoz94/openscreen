@@ -736,6 +736,20 @@ export const audioTrackSchema = endGteStart(
 		muted: z.boolean().default(false),
 		label: z.string().default(""),
 		origin: z.enum(["system", "agent", "user"]).default("user"),
+		/**
+		 * Follow the picture's speed regions instead of playing at 1×.
+		 *
+		 * Off for every track the user imports — a music bed or a recorded voiceover
+		 * has no relationship to how fast the footage under it runs, and stretching
+		 * it would shift every word. On for the take's own microphone stem, which was
+		 * cut from the same clock as the recording and has to stay on it: a 2× region
+		 * must carry the voice at 2× too, or it falls half the region's length behind
+		 * the picture and never catches up.
+		 *
+		 * Additive, so no schemaVersion bump: an older build drops the key on save and
+		 * plays the track at 1× again.
+		 */
+		followsSpeed: z.boolean().default(false),
 	}),
 	"endMs",
 	"startMs",
@@ -1555,6 +1569,11 @@ export function createAudioTrack(input: {
 	timelineStartSec?: number;
 	spanSec?: number;
 	label?: string;
+	/** Start silent. The recording already carries the mix, so a take's own
+	 *  microphone stem is attached as a spare the user unmutes when they want it. */
+	muted?: boolean;
+	/** Ride the picture's speed regions (see `audioTrackSchema.followsSpeed`). */
+	followsSpeed?: boolean;
 }): AxcutAudioTrack {
 	const startMs = Math.round(Math.max(0, input.timelineStartSec ?? 0) * 1000);
 	// A track with no measurable source still needs a visible span, or the pill
@@ -1570,5 +1589,7 @@ export function createAudioTrack(input: {
 		startMs,
 		endMs: startMs + spanMs,
 		label: input.label ?? "",
+		...(input.muted ? { muted: true } : {}),
+		...(input.followsSpeed ? { followsSpeed: true } : {}),
 	});
 }
