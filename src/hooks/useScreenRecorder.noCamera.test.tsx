@@ -38,6 +38,7 @@ function prefs(camEnabled: boolean): RecordingPrefs {
 		cursorCaptureMode: "editable-overlay",
 		hideDesktopIcons: false,
 		autoZoomEnabled: true,
+		keystrokeOverlayEnabled: false,
 	};
 }
 
