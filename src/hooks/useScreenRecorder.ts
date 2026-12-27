@@ -121,6 +121,9 @@ type UseScreenRecorderReturn = {
 	setMicGainDb: (db: number) => void;
 	systemAudioGainDb: number;
 	setSystemAudioGainDb: (db: number) => void;
+	/** Keep the microphone and the computer's sound in their own files beside the take. */
+	splitAudioEnabled: boolean;
+	setSplitAudioEnabled: (enabled: boolean) => void;
 	webcamEnabled: boolean;
 	setWebcamEnabled: (enabled: boolean) => Promise<boolean>;
 	cursorCaptureMode: CursorCaptureMode;
@@ -323,6 +326,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const [systemAudioEnabled, setSystemAudioEnabled] = useState(false);
 	const [micGainDb, setMicGainDb] = useState(0);
 	const [systemAudioGainDb, setSystemAudioGainDb] = useState(0);
+	const [splitAudioEnabled, setSplitAudioEnabled] = useState(true);
 	const [webcamEnabled, setWebcamEnabledState] = useState(false);
 	const [cursorCaptureMode, setCursorCaptureMode] = useState<CursorCaptureMode>("editable-overlay");
 	const [softwareEncoderFallbackNoticeVisible, setSoftwareEncoderFallbackNoticeVisible] =
@@ -353,6 +357,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			systemAudioEnabled: boolean;
 			micGainDb?: number;
 			systemAudioGainDb?: number;
+			splitAudioEnabled?: boolean;
 			cursorCaptureMode: CursorCaptureMode;
 		}) => {
 			if (cancelled) return;
@@ -386,6 +391,9 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			}
 			setWebcamQuality(webcamQualityFrom(prefs.camQuality));
 			setSystemAudioEnabled(prefs.systemAudioEnabled);
+			// Absent from a snapshot published by a build that predates the switch, which
+			// is the build that wrote the stems: read it as on, like the main process does.
+			setSplitAudioEnabled(prefs.splitAudioEnabled ?? true);
 			// A countdown can be holding the startup lock when a snapshot from another
 			// window arrives (see startRecordCountdown's `startingCountdownOwner`). That
 			// take already captured its gain values in the `startRecording` closure, so
@@ -2837,6 +2845,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		setMicGainDb,
 		systemAudioGainDb,
 		setSystemAudioGainDb,
+		splitAudioEnabled,
+		setSplitAudioEnabled,
 		webcamEnabled,
 		setWebcamEnabled,
 		cursorCaptureMode,

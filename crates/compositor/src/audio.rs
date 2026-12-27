@@ -2129,20 +2129,43 @@ pub fn mix_external_tracks(
     let (voice, music): (Vec<&SceneAudioTrack>, Vec<&SceneAudioTrack>) = tracks
         .iter()
         .partition(|track| track.kind == SceneAudioTrackKind::Voiceover);
-    for track in voice {
-        overlay_external_track(&mut programme, track, &[]);
+    // The ducker listens to the voice as recorded, not as mixed: a voice the user pulled down
+    // still counts as someone speaking, and must not stop the bed from dipping (the preview's
+    // probe before its fader does the same). The second copy is only built when a voice track
+    // is actually trimmed — at 0 dB the programme already carries the voice at its own level,
+    // and a clone of the whole programme is not something to spend on every export.
+    let any_trimmed_voice = voice.iter().any(|track| track.gain_db.abs() > 0.01);
+    let mut reference = if any_trimmed_voice { Some(programme.clone()) } else { None };
+    for track in &voice {
+        overlay_external_track(&mut programme, track, &[], false);
+    }
+    if let Some(reference) = reference.as_mut() {
+        for track in &voice {
+            overlay_external_track(reference, track, &[], true);
+        }
     }
     if !music.is_empty() {
-        let duck = if ducking { duck_curve(&programme) } else { Vec::new() };
+        let duck = if ducking {
+            duck_curve(reference.as_ref().unwrap_or(&programme))
+        } else {
+            Vec::new()
+        };
         for track in music {
-            overlay_external_track(&mut programme, track, &duck);
+            overlay_external_track(&mut programme, track, &duck, false);
         }
     }
     programme
 }
 
 /// One entry of `mix_external_tracks`: decode its window, level it, sum it in under `duck`.
-fn overlay_external_track(programme: &mut PlanarPcm, track: &SceneAudioTrack, duck: &[f32]) {
+/// With `nominal`, the track's own trim is skipped and only the loudness normalisation is
+/// applied — the level the ducker listens to (see `mix_external_tracks`).
+fn overlay_external_track(
+    programme: &mut PlanarPcm,
+    track: &SceneAudioTrack,
+    duck: &[f32],
+    nominal: bool,
+) {
     let programme_len = programme.first().map(Vec::len).unwrap_or(0);
     let offset = (track.start_sec.max(0.0) * AUDIO_OUTPUT_SAMPLE_RATE as f64).round() as usize;
     // A track that starts at or past the programme end contributes nothing —
@@ -2194,7 +2217,11 @@ fn overlay_external_track(programme: &mut PlanarPcm, track: &SceneAudioTrack, du
         SceneAudioTrackKind::Voiceover => loudness_gain_db(&track.path),
         SceneAudioTrackKind::Music => 0.0,
     };
-    let gain = 10.0f32.powf((track.gain_db.clamp(-60.0, 12.0) + normalisation) / 20.0);
+    let gain = if nominal {
+        10.0f32.powf(normalisation / 20.0)
+    } else {
+        10.0f32.powf((track.gain_db.clamp(-60.0, 12.0) + normalisation) / 20.0)
+    };
     overlay_track_pcm(
         programme,
         &decoded,
@@ -3743,6 +3770,51 @@ mod tests {
         assert!(
             (dip - expected).abs() < 1e-3,
             "switch off should give back {expected} of level, got {dip}"
+        );
+    }
+
+    #[test]
+    fn a_turned_down_voiceover_still_ducks_the_bed() {
+        // The reported bug, on the export side: pull the voice track down and the bed stops
+        // dipping, because the ducker was reading the mixed level instead of the voice. Speech
+        // at −20 dBFS trimmed by −40 dB sits near −60 dBFS — below any sane speech threshold —
+        // yet it is still someone talking, and the bed must make room for it.
+        let dir = std::env::temp_dir();
+        let voice_path = dir.join(format!("openscreen-duck-quiet-voice-{}.wav", std::process::id()));
+        let bed_path = dir.join(format!("openscreen-duck-quiet-bed-{}.wav", std::process::id()));
+        write_wav(&voice_path, &tone_segments(&[(-20.0, 2.0)]));
+        write_wav(&bed_path, &vec![vec![0.5f32; 96_000]; 2]);
+        let tracks = vec![
+            SceneAudioTrack {
+                path: voice_path.to_string_lossy().into_owned(),
+                kind: SceneAudioTrackKind::Voiceover,
+                start_sec: 0.0,
+                gain_db: -40.0,
+                trim_start_sec: 0.0,
+                trim_end_sec: Some(2.0),
+                ..Default::default()
+            },
+            SceneAudioTrack {
+                path: bed_path.to_string_lossy().into_owned(),
+                kind: SceneAudioTrackKind::Music,
+                start_sec: 0.0,
+                trim_start_sec: 0.0,
+                trim_end_sec: Some(2.0),
+                ..Default::default()
+            },
+        ];
+        let silent = vec![vec![0.0f32; 96_000]; 2];
+        let ducked = mix_external_tracks(silent.clone(), &tracks, true);
+        let flat = mix_external_tracks(silent, &tracks, false);
+        let _ = std::fs::remove_file(&voice_path);
+        let _ = std::fs::remove_file(&bed_path);
+        // The voice itself is all but inaudible here, so the bed's own level is what the two
+        // renders differ by — the dip, the whole dip, and nothing else.
+        let expected = 0.5 * (1.0 - 10.0f32.powf(DUCK_DEPTH_DB / 20.0));
+        let dip = flat[0][48_000] - ducked[0][48_000];
+        assert!(
+            (dip - expected).abs() < 1e-3,
+            "a trimmed voice must still duck: expected {expected}, got {dip}"
         );
     }
 

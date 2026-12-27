@@ -101,6 +101,8 @@
 		"micHint": "Fale para testar seu microfone",
 		"micGain": "Volume do microfone",
 		"systemGain": "Volume do computador",
+		"splitAudio": "Gravar o som em faixas separadas",
+		"splitAudioHint": "Salva o microfone e o som do computador em dois arquivos extras. Exige as duas fontes; desligado fica só uma faixa mixada.",
 		"noMicrophones": "Nenhum microfone encontrado",
 		"preview": "Pré-visualização",
 		"previewUnavailable": "Pré-visualização indisponível",

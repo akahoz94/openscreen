@@ -101,6 +101,8 @@
 		"micHint": "Hãy nói để kiểm tra micrô",
 		"micGain": "Âm lượng micrô",
 		"systemGain": "Âm lượng máy tính",
+		"splitAudio": "Ghi âm thanh thành các track riêng",
+		"splitAudioHint": "Lưu micrô và âm thanh máy tính thành hai tệp riêng. Cần bật cả hai nguồn; khi tắt chỉ còn một track đã trộn.",
 		"noMicrophones": "Không tìm thấy micrô",
 		"preview": "Xem trước",
 		"previewUnavailable": "Không thể xem trước",

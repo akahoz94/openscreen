@@ -101,6 +101,8 @@
 		"micHint": "マイクをテストするには話してください",
 		"micGain": "マイク音量",
 		"systemGain": "パソコンの音量",
+		"splitAudio": "音声を別トラックで録る",
+		"splitAudioHint": "マイクとパソコンの音を別ファイルに保存します。両方の音源をオンにする必要があります。オフならミックスされた1本だけになります。",
 		"noMicrophones": "マイクが見つかりません",
 		"preview": "プレビュー",
 		"previewUnavailable": "プレビューを利用できません",

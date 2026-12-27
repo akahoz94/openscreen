@@ -101,6 +101,8 @@
 		"micHint": "说话试试，检查麦克风是否正常",
 		"micGain": "麦克风音量",
 		"systemGain": "电脑声音音量",
+		"splitAudio": "分轨录制声音",
+		"splitAudioHint": "麦克风和电脑声音会各存一个额外文件。需要同时开启两个声源；关闭后只留一条混好的音轨。",
 		"noMicrophones": "未找到麦克风",
 		"preview": "预览",
 		"previewUnavailable": "预览不可用",

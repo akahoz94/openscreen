@@ -22,6 +22,10 @@ export interface HudDeviceSettingsLabels {
 	micGain: string;
 	systemAudio: string;
 	systemGain: string;
+	/** Switch label: write the microphone and the computer's sound to their own files. */
+	splitAudio: string;
+	/** One line under it, so the consequence of switching it off is visible here. */
+	splitAudioHint: string;
 	noMicrophones: string;
 	searching: string;
 	noCameras: string;
@@ -149,9 +153,11 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 	onSelectCameraQuality,
 	micGainDb,
 	systemGainDb,
+	splitAudioEnabled,
 	controlsLocked,
 	onMicGainChange,
 	onSystemGainChange,
+	onSplitAudioChange,
 	onSelectMic,
 	onSelectCamera,
 	onCheckForUpdates,
@@ -177,10 +183,14 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 	onSelectCameraQuality: (quality: WebcamQualityId) => void;
 	micGainDb: number;
 	systemGainDb: number;
+	/** Whether the next take keeps the microphone and the computer's sound in their own
+	 *  files. On by default; off leaves the take's own track as the only audio. */
+	splitAudioEnabled: boolean;
 	/** Countdown/recording lock: a dragged thumb must not snap back to the React value. */
 	controlsLocked?: boolean;
 	onMicGainChange: (db: number) => void;
 	onSystemGainChange: (db: number) => void;
+	onSplitAudioChange: (enabled: boolean) => void;
 	onSelectMic: (device: MicrophoneDevice) => void;
 	onSelectCamera: (device: CameraDevice) => void;
 	onCheckForUpdates: () => void;
@@ -248,6 +258,21 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 				testId="system-gain-slider"
 				disabled={controlsLocked}
 			/>
+
+			{/* Beside the two trims, because it is the same kind of decision: how the
+			    take's audio comes out. It needs the microphone AND the system sound on
+			    to produce anything, which the hint says rather than hiding the row. */}
+			<label className={styles.hudModalSwitchRow}>
+				<input
+					type="checkbox"
+					checked={splitAudioEnabled}
+					data-testid="split-audio-toggle"
+					disabled={controlsLocked}
+					onChange={(event) => onSplitAudioChange(event.target.checked)}
+				/>
+				<span>{labels.splitAudio}</span>
+			</label>
+			<div className={styles.hudModalHint}>{labels.splitAudioHint}</div>
 
 			<div className={styles.hudMenuSectionLabel}>{labels.camera}</div>
 			{cameraLoading ? (

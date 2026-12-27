@@ -356,7 +356,13 @@ export interface PreviewAudioGraph {
 	gain: GainNode;
 	/** The recording's own audio (primary + supplemental elements), on its way to `gain`. */
 	voice: GainNode;
-	/** Listens to the voice — the recording and every voiceover — to duck the music. */
+	/** What the ducking listens to: every voice source at its own level, before the faders.
+	 *  Speech is judged on being *there*, not on how loud the user mixed it — tapping after
+	 *  `voice.gain` made a turned-down recording stop counting as speech, and the music
+	 *  quietly stopped ducking. Its own gain is 1 while the recording is audible, 0 while it
+	 *  is muted (a silenced recording should not duck anything). */
+	sense: GainNode;
+	/** Listens to `sense` — the recording and every voiceover — to duck the music. */
 	analyser: AnalyserNode;
 	/** Between `gain` and the speakers: `headroom` scales the mix into `ceiling`'s input range,
 	 *  and `ceiling` keeps it under full scale (see `previewCeilingCurve`). */
@@ -439,6 +445,9 @@ export function applyPreviewAudioSettings(
 	}
 	graph.gain.gain.value = outputGain;
 	graph.voice.gain.value = voiceGain;
+	// The ducking's probe follows the mute, not the level: a muted recording must not keep
+	// ducking the music (a mute writes −Infinity, the only level that is not a number here).
+	graph.sense.gain.value = Number.isFinite(voiceGainDb) ? 1 : 0;
 }
 
 /** First clip (by timeline order) starting strictly after `afterTimelineStartSec` —
@@ -589,6 +598,10 @@ export function VirtualPreview({
 	// same reason the primary/supplemental sum through a gain node). The graph effect owns
 	// their lifecycle; the map is cleared and rebuilt whenever the routing is torn down.
 	const audioTrackGainNodesRef = useRef<Map<string, GainNode>>(new Map());
+	// The ducking's probe per voiceover track: unity while the track is audible, 0 while it is
+	// muted, so a muted voiceover stops ducking instead of ducking from a fader it no longer
+	// drives. Set by the same rAF pass that writes the track gains.
+	const audioTrackSenseNodesRef = useRef<Map<string, GainNode>>(new Map());
 	const audioGraphRef = useRef<PreviewAudioGraph | null>(null);
 	const videoFrameRef = useRef<HTMLDivElement | null>(null);
 
@@ -791,8 +804,9 @@ export function VirtualPreview({
 				// 1024 samples: about 21 ms of voice per reading, one reading per frame.
 				const analyser = context.createAnalyser();
 				analyser.fftSize = 1024;
-				voice.connect(analyser);
-				return { context, gain, voice, analyser, headroom, ceiling };
+				const sense = context.createGain();
+				sense.connect(analyser);
+				return { context, gain, voice, sense, analyser, headroom, ceiling };
 			} catch {
 				return null;
 			}
@@ -814,6 +828,8 @@ export function VirtualPreview({
 				}
 				source.disconnect();
 				source.connect(graph.voice);
+				// Second tap for the ducking: the same signal before the fader (see `sense`).
+				source.connect(graph.sense);
 				connectedSources.push(source);
 			} catch {
 				// Routing THIS element failed; leave the others alone. Once
@@ -827,7 +843,9 @@ export function VirtualPreview({
 		// the exporter mixes in (mix_external_tracks applies the track gain, finish_audio the
 		// output gain). The rAF sets each node's value; created here at unity as a safe default.
 		const trackGainNodes: GainNode[] = [];
+		const trackSenseNodes: GainNode[] = [];
 		audioTrackGainNodesRef.current = new Map();
+		audioTrackSenseNodesRef.current = new Map();
 		for (const [trackId, element] of audioTrackElsRef.current) {
 			try {
 				let source = audioSourceNodesRef.current.get(element);
@@ -839,9 +857,14 @@ export function VirtualPreview({
 				const trackGain = graph.context.createGain();
 				source.connect(trackGain);
 				trackGain.connect(graph.gain);
-				// A voiceover is voice: the music ducks under it as under the recording.
+				// A voiceover is voice: the music ducks under it as under the recording — judged
+				// on the source, before this track's fader, for the reason `sense` spells out.
 				if (audioTracksRef.current.find((track) => track.id === trackId)?.kind === "voiceover") {
-					trackGain.connect(graph.analyser);
+					const trackSense = graph.context.createGain();
+					source.connect(trackSense);
+					trackSense.connect(graph.analyser);
+					audioTrackSenseNodesRef.current.set(trackId, trackSense);
+					trackSenseNodes.push(trackSense);
 				}
 				audioTrackGainNodesRef.current.set(trackId, trackGain);
 				connectedSources.push(source);
@@ -858,8 +881,11 @@ export function VirtualPreview({
 			audioGraphRef.current = null;
 			for (const source of connectedSources) source.disconnect();
 			for (const trackGain of trackGainNodes) trackGain.disconnect();
+			for (const trackSense of trackSenseNodes) trackSense.disconnect();
 			audioTrackGainNodesRef.current = new Map();
+			audioTrackSenseNodesRef.current = new Map();
 			graph.voice.disconnect();
+			graph.sense.disconnect();
 			graph.analyser.disconnect();
 			graph.gain.disconnect();
 			graph.headroom.disconnect();
@@ -1238,6 +1264,10 @@ export function VirtualPreview({
 				} else {
 					el.volume = Math.min(1, audioGainScalar(trackGainDb) * globalGain * fade);
 				}
+				// A muted voiceover must not duck: its probe is gated here, where the track's
+				// mute is known, rather than by the fader the music is supposed to duck under.
+				const trackSenseNode = audioTrackSenseNodesRef.current.get(fragment.id);
+				if (trackSenseNode) trackSenseNode.gain.value = track.muted ? 0 : 1;
 				// Only re-seek on a real discontinuity (a scrub, a trim jump, a first play),
 				// NOT on the sub-frame drift of normal playback: at a tight leash this
 				// re-seeks most frames, and each seek briefly stalls the element — the

@@ -101,6 +101,8 @@
 		"micHint": "Sprich, um dein Mikrofon zu prüfen",
 		"micGain": "Mikrofonlautstärke",
 		"systemGain": "Computerlautstärke",
+		"splitAudio": "Ton auf getrennten Spuren aufnehmen",
+		"splitAudioHint": "Speichert Mikrofon und Computerton als zwei zusätzliche Dateien. Beide Quellen müssen an sein; aus bleibt eine gemischte Spur.",
 		"noMicrophones": "Kein Mikrofon gefunden",
 		"preview": "Vorschau",
 		"previewUnavailable": "Vorschau nicht verfügbar",

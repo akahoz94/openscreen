@@ -101,6 +101,8 @@
 		"micHint": "Mikrofonunuzu test etmek için konuşun",
 		"micGain": "Mikrofon ses düzeyi",
 		"systemGain": "Bilgisayar ses düzeyi",
+		"splitAudio": "Sesi ayrı kanallara kaydet",
+		"splitAudioHint": "Mikrofonu ve bilgisayar sesini iki ayrı dosyaya kaydeder. İki kaynağın da açık olması gerekir; kapalıyken tek karışık kanal kalır.",
 		"noMicrophones": "Mikrofon bulunamadı",
 		"preview": "Önizleme",
 		"previewUnavailable": "Önizleme kullanılamıyor",

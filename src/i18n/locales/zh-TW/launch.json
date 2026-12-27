@@ -101,6 +101,8 @@
 		"micHint": "說話以測試麥克風",
 		"micGain": "麥克風音量",
 		"systemGain": "電腦聲音音量",
+		"splitAudio": "分軌錄製聲音",
+		"splitAudioHint": "麥克風和電腦聲音會各存一個額外檔案。需要同時開啟兩個聲源；關閉後只留一條混好的音軌。",
 		"noMicrophones": "找不到麥克風",
 		"preview": "預覽",
 		"previewUnavailable": "預覽無法使用",

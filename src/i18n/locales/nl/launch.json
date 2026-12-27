@@ -101,6 +101,8 @@
 		"micHint": "Spreek om je microfoon te testen",
 		"micGain": "Microfoonvolume",
 		"systemGain": "Computervolume",
+		"splitAudio": "Geluid op aparte sporen opnemen",
+		"splitAudioHint": "Bewaart de microfoon en het computergeluid als twee extra bestanden. Beide bronnen moeten aan staan; uit laat één gemengd spoor.",
 		"noMicrophones": "Geen microfoon gevonden",
 		"preview": "Voorbeeld",
 		"previewUnavailable": "Voorbeeld niet beschikbaar",

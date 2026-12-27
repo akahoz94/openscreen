@@ -101,6 +101,8 @@
 		"micHint": "Mów, aby sprawdzić mikrofon",
 		"micGain": "Głośność mikrofonu",
 		"systemGain": "Głośność dźwięku komputera",
+		"splitAudio": "Nagrywaj dźwięk na osobnych ścieżkach",
+		"splitAudioHint": "Zapisuje mikrofon i dźwięk komputera w dwóch dodatkowych plikach. Wymaga obu źródeł; wyłączone zostawia jedną zmiksowaną ścieżkę.",
 		"noMicrophones": "Nie znaleziono mikrofonu",
 		"preview": "Podgląd",
 		"previewUnavailable": "Podgląd niedostępny",

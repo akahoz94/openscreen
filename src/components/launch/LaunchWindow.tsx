@@ -147,6 +147,8 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 		setMicGainDb,
 		systemAudioGainDb,
 		setSystemAudioGainDb,
+		splitAudioEnabled,
+		setSplitAudioEnabled,
 		webcamEnabled,
 		setWebcamEnabled,
 		webcamDeviceId,
@@ -1027,6 +1029,7 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			systemAudioEnabled?: boolean;
 			micGainDb?: number;
 			systemAudioGainDb?: number;
+			splitAudioEnabled?: boolean;
 			cursorCaptureMode?: "editable-overlay" | "system";
 		}) => {
 			void window.electronAPI?.setRecordingPrefs?.(patch).catch((error) => {
@@ -1062,6 +1065,17 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			persistRecordingPrefs({ systemAudioGainDb: db });
 		},
 		[controlsLocked, persistRecordingPrefs, setSystemAudioGainDb],
+	);
+
+	// The switch rides the NEXT take's start request, which reads the setting in the
+	// main process, so flipping it mid-take cannot retroactively add or remove a stem.
+	const handleSplitAudioChange = useCallback(
+		(enabled: boolean) => {
+			if (controlsLocked) return;
+			setSplitAudioEnabled(enabled);
+			persistRecordingPrefs({ splitAudioEnabled: enabled });
+		},
+		[controlsLocked, persistRecordingPrefs, setSplitAudioEnabled],
 	);
 
 	const toggleCursorMode = useCallback(() => {
@@ -1304,6 +1318,8 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			micGain: t("deviceSettings.micGain"),
 			systemAudio: t("audio.systemAudio"),
 			systemGain: t("deviceSettings.systemGain"),
+			splitAudio: t("deviceSettings.splitAudio"),
+			splitAudioHint: t("deviceSettings.splitAudioHint"),
 			noMicrophones: t("deviceSettings.noMicrophones"),
 			searching: t("webcam.searching"),
 			noCameras: t("webcam.noneFound"),
@@ -1402,9 +1418,11 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			onSelectCameraQuality={handleSelectCameraQuality}
 			micGainDb={micGainDb}
 			systemGainDb={systemAudioGainDb}
+			splitAudioEnabled={splitAudioEnabled}
 			controlsLocked={controlsLocked}
 			onMicGainChange={handleMicGainChange}
 			onSystemGainChange={handleSystemGainChange}
+			onSplitAudioChange={handleSplitAudioChange}
 			onSelectMic={handleSelectMicDevice}
 			onSelectCamera={handleSelectCameraDevice}
 			onCheckForUpdates={handleCheckForUpdates}

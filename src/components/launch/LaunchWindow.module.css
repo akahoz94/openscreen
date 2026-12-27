@@ -237,6 +237,29 @@
 	padding: 6px 10px;
 }
 
+/* A plain checkbox row, same rhythm as the trim rows: one line, the box before the
+   label, the hint underneath in `hudModalHint`. */
+.hudModalSwitchRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	font-size: 13px;
+	color: rgba(255, 255, 255, 0.85);
+	cursor: pointer;
+}
+
+.hudModalSwitchRow input {
+	accent-color: #4f9dff;
+	width: 14px;
+	height: 14px;
+	cursor: pointer;
+}
+
+.hudModalSwitchRow input:disabled {
+	cursor: default;
+}
+
 .hudModalGainSlider {
 	flex: 1;
 	min-width: 0;

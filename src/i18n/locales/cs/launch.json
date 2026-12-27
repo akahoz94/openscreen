@@ -101,6 +101,8 @@
 		"micHint": "Mluvte pro kontrolu mikrofonu",
 		"micGain": "Hlasitost mikrofonu",
 		"systemGain": "Hlasitost zvuku počítače",
+		"splitAudio": "Nahrávat zvuk do samostatných stop",
+		"splitAudioHint": "Uloží mikrofon a zvuk počítače do dvou dalších souborů. Vyžaduje oba zdroje; vypnuto nechá jednu smíchanou stopu.",
 		"noMicrophones": "Mikrofon nenalezen",
 		"preview": "Náhled",
 		"previewUnavailable": "Náhled nedostupný",

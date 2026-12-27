@@ -40,6 +40,15 @@ export interface RecordingPreferences {
 	 * the hook observes every key typed while recording, so it must be opt-in.
 	 */
 	keystrokeOverlayEnabled: boolean;
+	/**
+	 * Write the microphone and the computer's sound to their own files beside the take
+	 * (Windows). The take's own track keeps the mix either way, so switching this off
+	 * costs the editor's two spare tracks, not the audio.
+	 *
+	 * On for every settings file that predates it: that is what those installations
+	 * have been recording since the stems shipped.
+	 */
+	splitAudioEnabled: boolean;
 }
 
 export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
@@ -57,6 +66,7 @@ export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
+	splitAudioEnabled: true,
 };
 
 export interface RecordingSourceDescriptor {
@@ -153,6 +163,12 @@ function parseRecording(raw: RawSettings): RecordingPreferences {
 		keystrokeOverlayEnabled: bool(
 			raw.keystrokeOverlayEnabled,
 			DEFAULT_RECORDING_PREFERENCES.keystrokeOverlayEnabled,
+		),
+		// Absent from settings files written before the stems were optional, and those
+		// installations have been getting them: a missing key must read as on.
+		splitAudioEnabled: bool(
+			raw.splitAudioEnabled,
+			DEFAULT_RECORDING_PREFERENCES.splitAudioEnabled,
 		),
 	};
 }

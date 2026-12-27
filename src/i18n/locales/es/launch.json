@@ -101,6 +101,8 @@
 		"micHint": "Habla para probar tu micrófono",
 		"micGain": "Volumen del micrófono",
 		"systemGain": "Volumen del ordenador",
+		"splitAudio": "Grabar el sonido en pistas separadas",
+		"splitAudioHint": "Guarda el micrófono y el sonido del ordenador en dos archivos aparte. Requiere ambas fuentes; apagado deja una sola pista mezclada.",
 		"noMicrophones": "No se encontró ningún micrófono",
 		"preview": "Vista previa",
 		"previewUnavailable": "Vista previa no disponible",

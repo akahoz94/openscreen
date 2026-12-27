@@ -15,12 +15,13 @@ import {
 	timelineAudioFadeAt,
 } from "./VirtualPreview";
 
-/** Minimal stand-in: the function only ever touches the two nodes' `gain.value`. */
+/** Minimal stand-in: the function only ever touches the three nodes' `gain.value`. */
 function fakeGraph(): PreviewAudioGraph {
 	return {
 		context: {} as AudioContext,
 		gain: { gain: { value: Number.NaN } } as GainNode,
 		voice: { gain: { value: Number.NaN } } as GainNode,
+		sense: { gain: { value: Number.NaN } } as GainNode,
 		analyser: {} as AnalyserNode,
 		headroom: {} as GainNode,
 		ceiling: {} as WaveShaperNode,
@@ -153,6 +154,25 @@ describe("applyPreviewAudioSettings", () => {
 		expect(element.volume).toBeCloseTo(0.5, 4);
 		applyPreviewAudioSettings(null, [element], 0, 6.0206);
 		expect(element.volume).toBe(1);
+	});
+
+	it("judges speech at its own level, so a turned-down recording still ducks the music", () => {
+		// The probe sits before the fader: it hears the file, not the mix. Tapping after
+		// `voice.gain` used to scale the trigger with the volume, and a voice pulled down far
+		// enough stopped counting as speech — the music then played over it, which is how the
+		// ducking was reported "sometimes not working".
+		const graph = fakeGraph();
+		applyPreviewAudioSettings(graph, [], 0, -30);
+		expect(graph.voice.gain.value).toBeCloseTo(0.031_622_8, 6);
+		expect(graph.sense.gain.value).toBe(1);
+	});
+
+	it("stops listening to a recording the user muted", () => {
+		// Muted is the one level that is not a level: −Infinity cannot be undone by the probe,
+		// and a silenced recording has no business ducking the music under nothing.
+		const graph = fakeGraph();
+		applyPreviewAudioSettings(graph, [], 0, Number.NEGATIVE_INFINITY);
+		expect(graph.sense.gain.value).toBe(0);
 	});
 });
 

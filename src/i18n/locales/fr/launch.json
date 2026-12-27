@@ -101,6 +101,8 @@
 		"micHint": "Parlez pour tester votre microphone",
 		"micGain": "Volume du micro",
 		"systemGain": "Volume de l'ordinateur",
+		"splitAudio": "Enregistrer le son sur des pistes séparées",
+		"splitAudioHint": "Enregistre le micro et le son de l'ordinateur dans deux fichiers en plus. Il faut les deux sources actives ; sinon, une seule piste mixée.",
 		"noMicrophones": "Aucun microphone détecté",
 		"preview": "Aperçu",
 		"previewUnavailable": "Aperçu indisponible",

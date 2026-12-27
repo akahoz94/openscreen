@@ -101,6 +101,8 @@
 		"micHint": "Speak to check your microphone",
 		"micGain": "Microphone volume",
 		"systemGain": "Computer volume",
+		"splitAudio": "Record sound on separate tracks",
+		"splitAudioHint": "Saves the microphone and the computer's sound as two extra files. Needs both sources on; off keeps one mixed track.",
 		"noMicrophones": "No microphone found",
 		"preview": "Preview",
 		"previewUnavailable": "Preview unavailable",

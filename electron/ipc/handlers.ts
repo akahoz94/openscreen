@@ -221,6 +221,7 @@ import { getSourcesByType, shouldEnumerateSourceTypesSeparately } from "./deskto
 import { registerNativeBridgeHandlers } from "./nativeBridge";
 import { createNativeMacMidCaptureErrorWatch } from "./nativeMacMidCaptureErrorWatch";
 import { registerRecordingPrefsHandlers } from "./recordingPrefs";
+import { wantsSplitAudio } from "./splitAudio";
 import { RecordingStreamRegistry, registerRecordingStreamHandlers } from "./recordingStream";
 import { type SelectSourceContext, selectSourceWithOwnership } from "./selectSourceOwnership";
 
@@ -773,6 +774,11 @@ export interface RecordingPrefs {
 	autoZoomEnabled: boolean;
 	/** Live keystroke badges on the recorded display (win32). Opt-in: the hook sees every key. */
 	keystrokeOverlayEnabled: boolean;
+	/**
+	 * Record the microphone and the computer's sound to their own files beside the take,
+	 * so the editor can offer them as separate tracks. Off records the mix only.
+	 */
+	splitAudioEnabled: boolean;
 }
 const defaultRecordingPrefs: RecordingPrefs = {
 	micEnabled: false,
@@ -789,6 +795,10 @@ const defaultRecordingPrefs: RecordingPrefs = {
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
+	// On: a settings file written before the switch existed belongs to an installation
+	// that has been getting the stems, and stop-starting them on upgrade would be worse
+	// than a take that costs a little disk.
+	splitAudioEnabled: true,
 };
 
 // Cached source from the user's pick. Used by setDisplayMediaRequestHandler in main.ts for cursor-free capture.
@@ -3420,6 +3430,13 @@ export function registerIpcHandlers(
 					RECORDINGS_DIR,
 					`${RECORDING_FILE_PREFIX}${recordingId}-system.m4a`,
 				);
+				// Both stems exist only when the take records both sources AND the user has
+				// the split switch on. The helper treats an empty path as "no stem", so the
+				// gate is one decision made here, not a flag the helper has to honour too.
+				const splitAudio = wantsSplitAudio(
+					appSettings.getSnapshot().recording.splitAudioEnabled,
+					request.audio,
+				);
 				const sourceDisplay =
 					request.source.type === "display" && typeof request.source.displayId === "number"
 						? (screen.getAllDisplays().find((display) => display.id === request.source.displayId) ??
@@ -3476,8 +3493,8 @@ export function registerIpcHandlers(
 					microphoneDeviceName: request.audio.microphone.deviceName ?? null,
 					microphoneGain: safeGainScalar(request.audio.microphone.gain),
 					systemGain: safeGainScalar(request.audio.system.gain, 1),
-					micSidecarPath,
-					systemSidecarPath,
+					micSidecarPath: splitAudio ? micSidecarPath : "",
+					systemSidecarPath: splitAudio ? systemSidecarPath : "",
 					webcamEnabled: request.webcam.enabled,
 					webcamDeviceId: request.webcam.deviceId ?? null,
 					webcamDeviceName: request.webcam.deviceName ?? null,
@@ -3542,12 +3559,8 @@ export function registerIpcHandlers(
 				nativeWindowsCaptureOutput = "";
 				nativeWindowsCaptureTargetPath = outputPath;
 				nativeWindowsCaptureWebcamTargetPath = request.webcam.enabled ? webcamOutputPath : null;
-				nativeWindowsCaptureMicTargetPath =
-					request.audio.microphone.enabled && request.audio.system.enabled ? micSidecarPath : null;
-				nativeWindowsCaptureSystemTargetPath =
-					request.audio.microphone.enabled && request.audio.system.enabled
-						? systemSidecarPath
-						: null;
+				nativeWindowsCaptureMicTargetPath = splitAudio ? micSidecarPath : null;
+				nativeWindowsCaptureSystemTargetPath = splitAudio ? systemSidecarPath : null;
 				nativeWindowsCaptureRecordingId = recordingId;
 				nativeWindowsCursorOffsetMs = 0;
 				nativeWindowsCursorCaptureMode = cursorCaptureMode;

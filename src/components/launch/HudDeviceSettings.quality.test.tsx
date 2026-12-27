@@ -22,6 +22,8 @@ const labels: HudDeviceSettingsLabels = {
 	micGain: "Microphone volume",
 	systemAudio: "System audio",
 	systemGain: "Computer volume",
+	splitAudio: "Record sound on separate tracks",
+	splitAudioHint: "Saves the microphone and the computer's sound as two extra files.",
 	noMicrophones: "No microphone found",
 	searching: "Searching...",
 	noCameras: "No camera found",
@@ -60,8 +62,10 @@ function renderPanel(overrides: Partial<Parameters<typeof HudDeviceSettings>[0]>
 				onSelectCameraQuality={onSelectCameraQuality}
 				micGainDb={0}
 				systemGainDb={0}
+				splitAudioEnabled
 				onMicGainChange={vi.fn()}
 				onSystemGainChange={vi.fn()}
+				onSplitAudioChange={vi.fn()}
 				onSelectMic={vi.fn()}
 				onSelectCamera={vi.fn()}
 				onCheckForUpdates={vi.fn()}

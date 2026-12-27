@@ -27,6 +27,7 @@ const defaults: RecordingPrefs = {
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
 	keystrokeOverlayEnabled: false,
+	splitAudioEnabled: true,
 };
 let dir: string;
 beforeEach(() => {
