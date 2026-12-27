@@ -671,13 +671,16 @@ export function RecStage({
 						</div>
 					) : null}
 
-					{/* Where the badges sit. Bottom, and one of the corners: every tool of
-					    this kind anchors them to the bottom edge (Keyviz "choose the side
-					    from the bottom", screenkey --position bottom), and the corners are
-					    the only part of the bottom edge the HUD does not cover. Keyviz
-					    defaults to centre and lets you move the strip; here it is a
-					    left/right choice so the row stays one button wide. */}
-					{platform === "win32" && prefs.keystrokeOverlayEnabled ? (
+					{/* Where the badges sit. Always offered on Windows, even with the badges
+					    switched off: it is a "where" preference you want to set before a
+					    take, and hiding it behind the on/off pill meant nobody found it.
+					    Bottom, and one of the corners: every tool of this kind anchors them
+					    to the bottom edge (Keyviz "choose the side from the bottom",
+					    screenkey --position bottom), and the corners are the only part of
+					    the bottom edge the HUD does not cover. Keyviz defaults to centre
+					    and lets you move the strip; here it is a left/right choice so the
+					    row stays one button wide. */}
+					{platform === "win32" ? (
 						<div className={styles.recRow}>
 							<div
 								id={rowLabelId("keystrokeBadgePlacement")}

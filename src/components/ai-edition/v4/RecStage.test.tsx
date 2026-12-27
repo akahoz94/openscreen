@@ -557,6 +557,27 @@ describe("RecStage controls", () => {
 		expect(screen.queryByText("rec.hideDesktopIcons")).toBeNull();
 	});
 
+	// The corner is a "where" preference, so it has to be reachable before the badges are
+	// switched on: gating it behind the On/Off pill hid it from anyone who had not already
+	// turned the badges on, which is everyone setting up their first take.
+	it("offers the badge corner even while the badges are off", async () => {
+		const { setRecordingPrefs } = stubRecordingPrefs({ keystrokeOverlayEnabled: false });
+		Object.assign(window.electronAPI as object, { getPlatform: () => "win32" });
+		renderRecStage();
+
+		const corner = await screen.findByText("rec.keystrokePlacement");
+		expect(corner).toBeInTheDocument();
+		// Default is the bottom-left corner; one click moves it to the bottom-right.
+		expect(pill("rec.keystrokePlacement")).toHaveTextContent("rec.keystrokePlacementLeft");
+		fireEvent.click(pill("rec.keystrokePlacement"));
+		await waitFor(() =>
+			expect(setRecordingPrefs).toHaveBeenCalledWith({ keystrokeBadgePlacement: "bottom-right" }),
+		);
+
+		// "In the video" still waits for the badges: it changes nothing on its own.
+		expect(screen.queryByText("rec.keystrokeOverlayInVideo")).toBeNull();
+	});
+
 	// ScreenCaptureKit captures the microphone from macOS 15 only (#700).
 	it("offers no microphone on macOS 14, and leaves a saved one unapplied", async () => {
 		const { setRecordingPrefs } = stubRecordingPrefs({
