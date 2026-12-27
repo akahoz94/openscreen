@@ -3009,6 +3009,38 @@ describe("buildSceneDescription.audioTracks", () => {
 		expect(entry.trimEndSec - entry.trimStartSec).toBeCloseTo(4, 6);
 	});
 
+	it("slices a bed that follows the picture's speed at every speed edge", () => {
+		// The system-sound stem is a bed by kind -- it is the take's own sound, not
+		// somebody talking -- but it was cut from the recording's own clock, so it
+		// needs exactly what the microphone stem gets: one entry per speed stretch,
+		// each handed to the compositor at that stretch's rate. A bed that plays
+		// through at 1x would fall a whole region's length behind the picture.
+		const screen = makeAsset({ id: "scr", originalPath: "/screen.mp4", durationSec: 20 });
+		const doc = makeDoc({
+			assets: [screen, audioAsset],
+			clips: [
+				makeClip({
+					id: "c1",
+					assetId: "scr",
+					sourceStartSec: 0,
+					sourceEndSec: 20,
+					timelineStartSec: 0,
+					timelineEndSec: 20,
+				}),
+			],
+			legacyEditor: { speedRegions: [{ id: "s1", startMs: 4000, endMs: 8000, speed: 2 }] },
+			audioTracks: [{ ...track, startMs: 0, endMs: 12_000, offsetMs: 0, followsSpeed: true }],
+		});
+		const entries = buildSceneDescription(doc).audioTracks;
+		expect(
+			entries.map((e) => [e.startSec, e.playbackRate ?? 1, e.trimStartSec, e.trimEndSec]),
+		).toEqual([
+			[0, 1, 0, 4],
+			[4, 2, 4, 8],
+			[6, 1, 8, 12],
+		]);
+	});
+
 	it("does not shorten a track just because the video under it is sped up", () => {
 		// A speed region compresses the programme; it does not delete anything. The
 		// track still holds all its audio and still plays at 1x, so a 4s voiceover

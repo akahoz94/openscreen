@@ -42,6 +42,7 @@ export interface MediaLinkEntry {
 	webcamVideoPath?: string;
 	webcamOffsetMs?: number;
 	micAudioPath?: string;
+	systemAudioPath?: string;
 	cursorTelemetryPath?: string;
 	cursorCaptureMode?: CursorCaptureMode;
 	updatedAt: string;
@@ -119,6 +120,7 @@ function normalizeEntry(candidate: unknown): MediaLinkEntry | null {
 		...(typeof raw.webcamVideoPath === "string" ? { webcamVideoPath: raw.webcamVideoPath } : {}),
 		...(typeof raw.webcamOffsetMs === "number" ? { webcamOffsetMs: raw.webcamOffsetMs } : {}),
 		...(typeof raw.micAudioPath === "string" ? { micAudioPath: raw.micAudioPath } : {}),
+		...(typeof raw.systemAudioPath === "string" ? { systemAudioPath: raw.systemAudioPath } : {}),
 		...(typeof raw.cursorTelemetryPath === "string"
 			? { cursorTelemetryPath: raw.cursorTelemetryPath }
 			: {}),
@@ -223,6 +225,7 @@ async function updateRegistry(
 export interface MediaLinksToRegister {
 	webcamVideoPath?: string;
 	micAudioPath?: string;
+	systemAudioPath?: string;
 	webcamOffsetMs?: number;
 	cursorTelemetryPath?: string;
 	cursorCaptureMode?: CursorCaptureMode;
@@ -239,7 +242,7 @@ export async function registerMediaLinks(
 	videoPath: string,
 	links: MediaLinksToRegister,
 ): Promise<void> {
-	if (!links.webcamVideoPath && !links.micAudioPath && !links.cursorTelemetryPath) return;
+	if (!links.webcamVideoPath && !links.micAudioPath && !links.systemAudioPath && !links.cursorTelemetryPath) return;
 	const fingerprint = await computeFingerprint(videoPath);
 	await updateRegistry(baseDir, (file) => {
 		const existingIndex = file.entries.findIndex((e) =>
@@ -276,6 +279,7 @@ export async function forgetMediaLinks(
 export interface MediaLinksLookup {
 	webcamVideoPath?: string;
 	micAudioPath?: string;
+	systemAudioPath?: string;
 	webcamOffsetMs?: number;
 	cursorTelemetryPath?: string;
 	cursorCaptureMode?: CursorCaptureMode;
@@ -378,6 +382,7 @@ export async function findMediaLinksByFingerprint(
 		...(match.webcamVideoPath ? { webcamVideoPath: match.webcamVideoPath } : {}),
 		...(typeof match.webcamOffsetMs === "number" ? { webcamOffsetMs: match.webcamOffsetMs } : {}),
 		...(match.micAudioPath ? { micAudioPath: match.micAudioPath } : {}),
+		...(match.systemAudioPath ? { systemAudioPath: match.systemAudioPath } : {}),
 		...(match.cursorTelemetryPath ? { cursorTelemetryPath: match.cursorTelemetryPath } : {}),
 		...(match.cursorCaptureMode ? { cursorCaptureMode: match.cursorCaptureMode } : {}),
 	};

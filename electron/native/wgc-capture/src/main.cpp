@@ -60,6 +60,7 @@ struct CaptureConfig {
     double microphoneGain = 1.0;
     double systemGain = 1.0;
     std::string micSidecarPath;
+    std::string systemSidecarPath;
     std::string webcamDeviceId;
     std::string webcamDeviceName;
     std::string webcamDirectShowClsid;
@@ -596,6 +597,7 @@ bool parseConfig(const std::string& json, CaptureConfig& config) {
     config.microphoneGain = findDouble(json, "microphoneGain", 1.0);
     config.systemGain = findDouble(json, "systemGain", 1.0);
     config.micSidecarPath = findString(json, "micSidecarPath");
+    config.systemSidecarPath = findString(json, "systemSidecarPath");
     config.webcamDeviceId = findString(json, "webcamDeviceId");
     config.webcamDeviceName = findString(json, "webcamDeviceName");
     config.webcamDirectShowClsid = findString(json, "webcamDirectShowClsid");
@@ -1416,8 +1418,10 @@ int wmain(int argc, wchar_t* argv[]) {
     };
 
     std::unique_ptr<AudioMixer> audioMixer;
-    MicSidecarWriter micSidecar;
+    AacSidecarWriter micSidecar;
+    AacSidecarWriter systemSidecar;
     std::atomic<bool> micSidecarWarned = false;
+    std::atomic<bool> systemSidecarWarned = false;
     auto startAudioCaptures = [&]() -> bool {
         if (!audioFormat) {
             return true;
@@ -1429,6 +1433,13 @@ int wmain(int argc, wchar_t* argv[]) {
             // recording: the take goes on without its separate microphone file.
             std::cerr << "WARNING: Failed to start the mic sidecar writer; the take "
                          "records without its separate microphone file" << std::endl;
+        }
+        // The system stem only earns its keep next to a microphone stem: on its
+        // own the mixed track IS the system stream, sample for sample.
+        if (!config.systemSidecarPath.empty() && config.captureSystemAudio && config.captureMic &&
+            !systemSidecar.initialize(utf8ToWide(config.systemSidecarPath), encoderAudioFormat)) {
+            std::cerr << "WARNING: Failed to start the system-audio sidecar writer; the take "
+                         "records without its separate system-sound file" << std::endl;
         }
 
         audioMixer = std::make_unique<AudioMixer>(
@@ -1454,6 +1465,14 @@ int wmain(int argc, wchar_t* argv[]) {
                               << std::endl;
                 }
                 // Never false: a dead sidecar must not stop the take.
+                return true;
+            },
+            [&](const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns) {
+                if (!systemSidecar.write(data, byteCount, timestampHns, durationHns) &&
+                    !systemSidecarWarned.exchange(true)) {
+                    std::cerr << "WARNING: system-audio sidecar write failed; continuing without it"
+                              << std::endl;
+                }
                 return true;
             });
 
@@ -1769,6 +1788,10 @@ int wmain(int argc, wchar_t* argv[]) {
     if (audioMixer) {
         audioMixer->stop();
     }
+    // How far the take's audio timeline actually ran. Both stems are padded to
+    // this at finalize so neither can end up shorter than the picture's audio,
+    // which is what a fragment sink's ~1 s commit step otherwise costs.
+    const int64_t takeAudioDurationHns = audioMixer ? audioMixer->emittedDurationHns() : 0;
     logStopStep("audio-mixer");
     beginStopStep("video-writer-join", stepBudgetMs);
     if (wgcDrained) {
@@ -1884,6 +1907,9 @@ int wmain(int argc, wchar_t* argv[]) {
         if (!config.micSidecarPath.empty()) {
             std::cout << ",\"micPath\":\"" << jsonEscape(config.micSidecarPath) << "\"";
         }
+        if (!config.systemSidecarPath.empty()) {
+            std::cout << ",\"systemPath\":\"" << jsonEscape(config.systemSidecarPath) << "\"";
+        }
         std::cout << "}" << std::endl;
         std::cout << "Recording stopped. Output path: " << config.outputPath << std::endl;
     }
@@ -1902,8 +1928,11 @@ int wmain(int argc, wchar_t* argv[]) {
     }
 
     beginStopStep("mic-sidecar-finalize", shutdownBudgetMs);
-    if (!micSidecar.finalize()) {
+    if (!micSidecar.finalize(takeAudioDurationHns)) {
         std::cerr << "ERROR: Failed to finalize the mic sidecar" << std::endl;
+    }
+    if (!systemSidecar.finalize(takeAudioDurationHns)) {
+        std::cerr << "ERROR: Failed to finalize the system-audio sidecar" << std::endl;
     }
     logStopStep("mic-sidecar-finalize");
 

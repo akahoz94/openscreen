@@ -31,6 +31,29 @@ describe("projectPersistence media compatibility", () => {
 			"micAudioPath",
 		);
 	});
+
+	it("carries the system-sound stem beside the microphone one, and drops an empty one", () => {
+		// The two stems are written by the same recorder and are useful only together:
+		// one is the digital copy of what played, the other is the room's pickup of it.
+		// A project that saved the pair has to come back with the pair.
+		expect(
+			normalizeProjectMedia({
+				screenVideoPath: "/tmp/screen.mp4",
+				micAudioPath: "/tmp/screen-mic.m4a",
+				systemAudioPath: "/tmp/screen-system.m4a",
+			}),
+		).toEqual({
+			screenVideoPath: "/tmp/screen.mp4",
+			micAudioPath: "/tmp/screen-mic.m4a",
+			systemAudioPath: "/tmp/screen-system.m4a",
+		});
+		expect(
+			normalizeProjectMedia({
+				screenVideoPath: "/tmp/screen.mp4",
+				systemAudioPath: "",
+			}),
+		).not.toHaveProperty("systemAudioPath");
+	});
 	it("accepts legacy projects with a single videoPath", () => {
 		const project = {
 			version: 1,

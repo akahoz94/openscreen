@@ -318,26 +318,35 @@ private:
     const char* containerFormat_ = kContainerFormatMp4;
 };
 
-/// AAC sidecar for the microphone alone, muxed into its own MP4 next to the take.
+/// AAC sidecar for one audio source (microphone, or the system stream), muxed
+/// into its own MP4 next to the take.
 ///
 /// The mixed track bakes the system/mic balance into one stream that no editor
-/// can un-mix; this writer keeps the raw microphone in its own file so the
-/// editor can rebalance it afterwards as an ordinary audio track. It is fed by
-/// AudioMixer's microphone-only output -- the same chunks at the same
-/// timestamps the mixed track gets, silence included -- so the two files stay
-/// in lockstep through leading silence, pauses and gaps. Created only after
-/// MFEncoder::initialize has run (Media Foundation is already started) and
-/// finalized on the stop path like every other encoder.
-class MicSidecarWriter {
+/// can un-mix; these writers keep each source alone in its own file so the
+/// editor can rebuild the balance afterwards as ordinary audio tracks. Fed by
+/// AudioMixer's per-source outputs -- the same chunks at the same timestamps the
+/// mixed track gets, silence included -- so every file stays in lockstep through
+/// leading silence, pauses and gaps. Created only after MFEncoder::initialize
+/// has run (Media Foundation is already started) and finalized on the stop path
+/// like every other encoder.
+class AacSidecarWriter {
 public:
-    MicSidecarWriter() = default;
-    ~MicSidecarWriter();
-    MicSidecarWriter(const MicSidecarWriter&) = delete;
-    MicSidecarWriter& operator=(const MicSidecarWriter&) = delete;
+    AacSidecarWriter() = default;
+    ~AacSidecarWriter();
+    AacSidecarWriter(const AacSidecarWriter&) = delete;
+    AacSidecarWriter& operator=(const AacSidecarWriter&) = delete;
 
     bool initialize(const std::wstring& outputPath, const AudioInputFormat& format);
     bool write(const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns);
-    bool finalize();
+    /// Finalizes the file. With a positive `targetDurationHns` the tail is first
+    /// filled with silence up to that point: a fragment sink commits in ~1 s
+    /// steps, so the last partial second can otherwise be missing from the file
+    /// while the mixed track -- which the take's own muxer holds open longer --
+    /// keeps it. Padding to the mixer's own emitted duration makes every stem
+    /// end exactly where the picture's audio does.
+    bool finalize(int64_t targetDurationHns = -1);
+    /// Source seconds written so far, from the samples' own durations.
+    int64_t writtenDurationHns() const { return writtenHns_; }
 
 private:
     Microsoft::WRL::ComPtr<IMFSinkWriter> sinkWriter_;
@@ -346,5 +355,18 @@ private:
     Microsoft::WRL::ComPtr<IMFMediaSink> mediaSink_;
     Microsoft::WRL::ComPtr<IMFByteStream> byteStream_;
     DWORD streamIndex_ = 0;
+    AudioInputFormat format_{};
+    int64_t writtenHns_ = 0;
+    /// Where the last sample actually ended, in the timestamps the mixer handed
+    /// over. Padding starts from here rather than from the sum of durations: the
+    /// mixer's own clock need not begin at zero, and a pad written into the past
+    /// makes the fragment sink reject the sample.
+    int64_t lastEndHns_ = 0;
     bool finalized_ = false;
+    /// Media Foundation is reference counted per process. This writer takes its
+    /// own reference in initialize() and gives it back at finalize(). The encoder
+    /// ends its finalize() with MFShutdown(), and a sidecar finalized after that
+    /// gets MF_E_SHUTDOWN from Finalize() -- which drops the last fragment and
+    /// with it the last second of the stem, the very tail this file exists to keep.
+    bool mfStarted_ = false;
 };

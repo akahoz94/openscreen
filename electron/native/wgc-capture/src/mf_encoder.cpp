@@ -824,14 +824,14 @@ int64_t MFEncoder::nextSampleTime(int64_t timestampHns, int64_t sampleDuration) 
 // The same AAC stream the mixed track carries, alone in its own file. The
 // plain sink-writer path (MFCreateSinkWriterFromURL) is all this needs: no
 // video stream, no fragmented sink, one AddStream.
-MicSidecarWriter::~MicSidecarWriter() {
+AacSidecarWriter::~AacSidecarWriter() {
     // A stop path that skipped finalize() -- a kill, a crash -- still gets this
     // best effort: an unfinalized MP4 may be unreadable, but releasing the
     // sink writer cleanly is free and loses nothing over skipping it.
     finalize();
 }
 
-bool MicSidecarWriter::initialize(const std::wstring& outputPath, const AudioInputFormat& format) {
+bool AacSidecarWriter::initialize(const std::wstring& outputPath, const AudioInputFormat& format) {
     Microsoft::WRL::ComPtr<IMFMediaType> outputType;
     // skipAacRateSnap is false on purpose: the sidecar carries the same encoder
     // format the mixed track does, and an AAC encoder refuses the rates that snap
@@ -843,9 +843,34 @@ bool MicSidecarWriter::initialize(const std::wstring& outputPath, const AudioInp
         return false;
     }
 
+    // Our own reference on Media Foundation, released again in finalize(). The
+    // encoder finalizes -- and calls MFShutdown() -- before the sidecars do; without
+    // a reference of our own, Finalize() here came back MF_E_SHUTDOWN and the last
+    // second of every stem was lost.
+    if (!succeeded(MFStartup(MF_VERSION), "MFStartup(audio sidecar)")) {
+        return false;
+    }
+    mfStarted_ = true;
+
+    // Every fatal path below gives the reference back: a sidecar that never
+    // started must not hold Media Foundation up for the life of the process.
+    const auto fail = [this](const char* message) {
+        sinkWriter_.Reset();
+        mediaSink_.Reset();
+        byteStream_.Reset();
+        if (mfStarted_) {
+            mfStarted_ = false;
+            MFShutdown();
+        }
+        if (message) {
+            std::cerr << message << std::endl;
+        }
+        return false;
+    };
+
     Microsoft::WRL::ComPtr<IMFAttributes> attributes;
     if (!succeeded(MFCreateAttributes(&attributes, 1), "MFCreateAttributes(mic sidecar)")) {
-        return false;
+        return fail(nullptr);
     }
     // The AAC encoder is a software MFT; asking for hardware transforms here
     // would only widen what the sink writer may insert.
@@ -901,10 +926,7 @@ bool MicSidecarWriter::initialize(const std::wstring& outputPath, const AudioInp
                 MFCreateSinkWriterFromURL(outputPath.c_str(), nullptr, attributes.Get(), &sinkWriter_),
                 "MFCreateSinkWriterFromURL(mic sidecar)") ||
             !succeeded(sinkWriter_->AddStream(outputType.Get(), &streamIndex_), "AddStream(mic sidecar)")) {
-            sinkWriter_.Reset();
-            std::cerr << "WARNING: Could not open the microphone sidecar file; "
-                      << "recording without it." << std::endl;
-            return false;
+            return fail("WARNING: Could not open the microphone sidecar file; recording without it.");
         }
     }
 
@@ -912,8 +934,7 @@ bool MicSidecarWriter::initialize(const std::wstring& outputPath, const AudioInp
     // track bakes in is exactly what this file exists to escape.
     Microsoft::WRL::ComPtr<IMFMediaType> inputType;
     if (!succeeded(MFCreateMediaType(&inputType), "MFCreateMediaType(mic sidecar input)")) {
-        sinkWriter_.Reset();
-        return false;
+        return fail(nullptr);
     }
     inputType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
     inputType->SetGUID(MF_MT_SUBTYPE, format.subtype);
@@ -926,18 +947,15 @@ bool MicSidecarWriter::initialize(const std::wstring& outputPath, const AudioInp
             sinkWriter_->SetInputMediaType(streamIndex_, inputType.Get(), nullptr),
             "SetInputMediaType(mic sidecar)") ||
         !succeeded(sinkWriter_->BeginWriting(), "BeginWriting(mic sidecar)")) {
-        sinkWriter_.Reset();
-        mediaSink_.Reset();
-        byteStream_.Reset();
-        std::cerr << "WARNING: Could not start the microphone sidecar encoder; "
-                  << "recording without it." << std::endl;
-        return false;
+        return fail("WARNING: Could not start the microphone sidecar encoder; recording without it.");
     }
 
+    // Kept for the tail padding in finalize().
+    format_ = format;
     return true;
 }
 
-bool MicSidecarWriter::write(const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns) {
+bool AacSidecarWriter::write(const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns) {
     if (!sinkWriter_ || finalized_) {
         return false;
     }
@@ -969,27 +987,63 @@ bool MicSidecarWriter::write(const BYTE* data, DWORD byteCount, int64_t timestam
         return false;
     }
     sample->AddBuffer(buffer.Get());
-    sample->SetSampleTime(std::max<int64_t>(0, timestampHns));
+    const int64_t sampleTime = std::max<int64_t>(0, timestampHns);
+    sample->SetSampleTime(sampleTime);
     sample->SetSampleDuration(durationHns);
-    return succeeded(sinkWriter_->WriteSample(streamIndex_, sample.Get()), "WriteSample(mic sidecar)");
+    if (!succeeded(sinkWriter_->WriteSample(streamIndex_, sample.Get()), "WriteSample(mic sidecar)")) {
+        return false;
+    }
+    writtenHns_ += durationHns;
+    lastEndHns_ = std::max(lastEndHns_, sampleTime + durationHns);
+    return true;
 }
 
-bool MicSidecarWriter::finalize() {
+bool AacSidecarWriter::finalize(int64_t targetDurationHns) {
     if (finalized_) {
         return true;
     }
-    finalized_ = true;
-    if (!sinkWriter_) {
-        mediaSink_.Reset();
-        byteStream_.Reset();
-        return true;
+    // Padding runs through write(), which refuses after finalize(): do it first.
+    if (sinkWriter_ && targetDurationHns > lastEndHns_ && format_.blockAlign > 0 &&
+        format_.sampleRate > 0) {
+        constexpr int64_t kHnsPerSecond = 10'000'000;
+        const int64_t gapHns = targetDurationHns - lastEndHns_;
+        const uint64_t padFrames = static_cast<uint64_t>(
+            (static_cast<long double>(gapHns) * format_.sampleRate) / kHnsPerSecond + 0.5L);
+        const uint32_t chunkFrames = std::max<uint32_t>(1, format_.sampleRate / 100);
+        std::vector<BYTE> silence(static_cast<size_t>(chunkFrames) * format_.blockAlign, 0);
+        uint64_t remaining = padFrames;
+        int64_t at = lastEndHns_;
+        while (remaining > 0) {
+            const auto frames = static_cast<uint32_t>(std::min<uint64_t>(remaining, chunkFrames));
+            const DWORD bytes = static_cast<DWORD>(static_cast<size_t>(frames) * format_.blockAlign);
+            const int64_t durationHns =
+                static_cast<int64_t>((static_cast<uint64_t>(frames) * kHnsPerSecond) / format_.sampleRate);
+            if (!write(silence.data(), bytes, at, durationHns)) {
+                std::cerr << "WARNING: could not pad an audio sidecar's tail; it ends "
+                             "short of the picture"
+                          << std::endl;
+                break;
+            }
+            at += durationHns;
+            remaining -= frames;
+        }
     }
-    const bool ok = succeeded(sinkWriter_->Finalize(), "SinkWriter::Finalize(mic sidecar)");
+    finalized_ = true;
+    bool ok = true;
+    if (sinkWriter_) {
+        ok = succeeded(sinkWriter_->Finalize(), "SinkWriter::Finalize(audio sidecar)");
+    }
     // Released in this order, and only after Finalize: the sink writer built on
-    // the media sink owns neither, so the byte stream must outlive both.
+    // the media sink owns neither, so the byte stream must outlive both. The
+    // Media Foundation reference goes last, for the same reason the encoder gives
+    // its own back last: releasing MF objects after MFShutdown() is undefined.
     sinkWriter_.Reset();
     mediaSink_.Reset();
     byteStream_.Reset();
+    if (mfStarted_) {
+        mfStarted_ = false;
+        MFShutdown();
+    }
     return ok;
 }
 

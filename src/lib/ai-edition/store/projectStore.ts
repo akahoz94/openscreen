@@ -461,6 +461,23 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 							followsSpeed: true,
 						});
 				}
+				// The system stem: the digital copy of what the speakers played. The
+				// mixed track's own copy of that sound is the microphone's pickup of
+				// it, a few dozen milliseconds late — that duplicate is the echo. This
+				// track is the one to mix against the microphone when the take should
+				// not sound like a room: unmute it and the microphone stem, silence
+				// the take's own audio, and the export carries one copy of each.
+				// Same clock, same silence, same treatment as the microphone stem.
+				if (camera.success && camera.systemAudioPath && addedAsset.kind === "video") {
+					const systemAsset = await get().addAudioAsset(camera.systemAudioPath, "System Audio");
+					if (systemAsset)
+						await get().addAudioTrack(systemAsset.id, 0, {
+							// A bed, not a voice: it is the take's sound, not somebody talking.
+							kind: "music",
+							muted: true,
+							followsSpeed: true,
+						});
+				}
 				// success:false just means no camera was found for this asset —
 				// the normal case for a plain imported video. Nothing to surface.
 			} catch (err) {

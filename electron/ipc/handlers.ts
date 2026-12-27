@@ -888,6 +888,7 @@ let nativeWindowsCaptureOutput = "";
 let nativeWindowsCaptureTargetPath: string | null = null;
 let nativeWindowsCaptureWebcamTargetPath: string | null = null;
 let nativeWindowsCaptureMicTargetPath: string | null = null;
+let nativeWindowsCaptureSystemTargetPath: string | null = null;
 let nativeWindowsCaptureRecordingId: number | null = null;
 let nativeWindowsCursorOffsetMs = 0;
 let nativeWindowsCursorCaptureMode: CursorCaptureMode = "editable-overlay";
@@ -915,6 +916,7 @@ function resetNativeWindowsCaptureState() {
 	nativeWindowsCaptureTargetPath = null;
 	nativeWindowsCaptureWebcamTargetPath = null;
 	nativeWindowsCaptureMicTargetPath = null;
+	nativeWindowsCaptureSystemTargetPath = null;
 	nativeWindowsCaptureRecordingId = null;
 	nativeWindowsCursorOffsetMs = 0;
 	nativeWindowsCursorCaptureMode = "editable-overlay";
@@ -1613,6 +1615,7 @@ async function registerRecordingMediaLinks(
 		webcamVideoPath?: string;
 		webcamOffsetMs?: number;
 		micAudioPath?: string;
+		systemAudioPath?: string;
 		cursorCaptureMode?: CursorCaptureMode;
 	},
 ) {
@@ -1625,6 +1628,7 @@ async function registerRecordingMediaLinks(
 		await registerMediaLinks(DEFAULT_RECORDINGS_DIR, screenVideoPath, {
 			...(options.webcamVideoPath ? { webcamVideoPath: options.webcamVideoPath } : {}),
 			...(options.micAudioPath ? { micAudioPath: options.micAudioPath } : {}),
+			...(options.systemAudioPath ? { systemAudioPath: options.systemAudioPath } : {}),
 			...(options.webcamVideoPath && Number.isFinite(options.webcamOffsetMs)
 				? { webcamOffsetMs: options.webcamOffsetMs }
 				: {}),
@@ -2074,6 +2078,7 @@ async function resolveMediaLinksForVideo(videoPath: string): Promise<{
 	webcamVideoPath?: string;
 	webcamOffsetMs?: number;
 	micAudioPath?: string;
+	systemAudioPath?: string;
 	cursorTelemetryPath?: string;
 	resolvedVia: "sidecar" | "fingerprint" | "none";
 }> {
@@ -2084,12 +2089,13 @@ async function resolveMediaLinksForVideo(videoPath: string): Promise<{
 		.then(() => true)
 		.catch(() => false);
 
-	if (session?.webcamVideoPath || session?.micAudioPath || hasCursorTelemetry) {
+	if (session?.webcamVideoPath || session?.micAudioPath || session?.systemAudioPath || hasCursorTelemetry) {
 		// Opportunistic backfill so the link survives a later move even if this
 		// recording predates the registry, or if its sidecar doesn't travel with it.
 		await registerMediaLinks(DEFAULT_RECORDINGS_DIR, videoPath, {
 			...(session?.webcamVideoPath ? { webcamVideoPath: session.webcamVideoPath } : {}),
 			...(session?.micAudioPath ? { micAudioPath: session.micAudioPath } : {}),
+			...(session?.systemAudioPath ? { systemAudioPath: session.systemAudioPath } : {}),
 			...(session?.webcamVideoPath && Number.isFinite(session.webcamOffsetMs)
 				? { webcamOffsetMs: session.webcamOffsetMs }
 				: {}),
@@ -2104,6 +2110,7 @@ async function resolveMediaLinksForVideo(videoPath: string): Promise<{
 					}
 				: {}),
 			...(session?.micAudioPath ? { micAudioPath: session.micAudioPath } : {}),
+			...(session?.systemAudioPath ? { systemAudioPath: session.systemAudioPath } : {}),
 			...(hasCursorTelemetry ? { cursorTelemetryPath } : {}),
 			resolvedVia: "sidecar",
 		};
@@ -2111,7 +2118,7 @@ async function resolveMediaLinksForVideo(videoPath: string): Promise<{
 
 	try {
 		const links = await findMediaLinksByFingerprint(DEFAULT_RECORDINGS_DIR, videoPath);
-		if (links?.webcamVideoPath || links?.micAudioPath || links?.cursorTelemetryPath) {
+		if (links?.webcamVideoPath || links?.micAudioPath || links?.systemAudioPath || links?.cursorTelemetryPath) {
 			let webcamVideoPath = links.webcamVideoPath;
 			if (webcamVideoPath && !isPathAllowed(webcamVideoPath)) {
 				webcamVideoPath =
@@ -2120,6 +2127,7 @@ async function resolveMediaLinksForVideo(videoPath: string): Promise<{
 			return {
 				...(webcamVideoPath ? { webcamVideoPath, webcamOffsetMs: links.webcamOffsetMs ?? 0 } : {}),
 				...(links.micAudioPath ? { micAudioPath: links.micAudioPath } : {}),
+				...(links.systemAudioPath ? { systemAudioPath: links.systemAudioPath } : {}),
 				...(links.cursorTelemetryPath ? { cursorTelemetryPath: links.cursorTelemetryPath } : {}),
 				resolvedVia: "fingerprint",
 			};
@@ -3408,6 +3416,10 @@ export function registerIpcHandlers(
 					RECORDINGS_DIR,
 					`${RECORDING_FILE_PREFIX}${recordingId}-mic.m4a`,
 				);
+				const systemSidecarPath = path.join(
+					RECORDINGS_DIR,
+					`${RECORDING_FILE_PREFIX}${recordingId}-system.m4a`,
+				);
 				const sourceDisplay =
 					request.source.type === "display" && typeof request.source.displayId === "number"
 						? (screen.getAllDisplays().find((display) => display.id === request.source.displayId) ??
@@ -3465,6 +3477,7 @@ export function registerIpcHandlers(
 					microphoneGain: safeGainScalar(request.audio.microphone.gain),
 					systemGain: safeGainScalar(request.audio.system.gain, 1),
 					micSidecarPath,
+					systemSidecarPath,
 					webcamEnabled: request.webcam.enabled,
 					webcamDeviceId: request.webcam.deviceId ?? null,
 					webcamDeviceName: request.webcam.deviceName ?? null,
@@ -3531,6 +3544,10 @@ export function registerIpcHandlers(
 				nativeWindowsCaptureWebcamTargetPath = request.webcam.enabled ? webcamOutputPath : null;
 				nativeWindowsCaptureMicTargetPath =
 					request.audio.microphone.enabled && request.audio.system.enabled ? micSidecarPath : null;
+				nativeWindowsCaptureSystemTargetPath =
+					request.audio.microphone.enabled && request.audio.system.enabled
+						? systemSidecarPath
+						: null;
 				nativeWindowsCaptureRecordingId = recordingId;
 				nativeWindowsCursorOffsetMs = 0;
 				nativeWindowsCursorCaptureMode = cursorCaptureMode;
@@ -3647,6 +3664,7 @@ export function registerIpcHandlers(
 					nativeWindowsCaptureTargetPath,
 					nativeWindowsCaptureWebcamTargetPath,
 					nativeWindowsCaptureMicTargetPath,
+					nativeWindowsCaptureSystemTargetPath,
 				];
 				detachNativeWindowsCaptureOutputDrain();
 				resetNativeWindowsCaptureState();
@@ -4049,6 +4067,7 @@ export function registerIpcHandlers(
 		const preferredPath = nativeWindowsCaptureTargetPath;
 		const preferredWebcamPath = nativeWindowsCaptureWebcamTargetPath;
 		const preferredMicPath = nativeWindowsCaptureMicTargetPath;
+		const preferredSystemPath = nativeWindowsCaptureSystemTargetPath;
 		const recordingId = nativeWindowsCaptureRecordingId ?? Date.now();
 		const cursorCaptureMode = nativeWindowsCursorCaptureMode;
 
@@ -4230,10 +4249,22 @@ export function registerIpcHandlers(
 					micAudioPath = undefined;
 				}
 			}
+			// Same gate again: the system stem is only written when both sources
+			// were on, and an init that failed leaves a zero-byte stub behind.
+			let systemAudioPath: string | undefined;
+			if (preferredSystemPath) {
+				try {
+					const systemStat = await fs.stat(preferredSystemPath);
+					systemAudioPath = systemStat.size > 0 ? preferredSystemPath : undefined;
+				} catch {
+					systemAudioPath = undefined;
+				}
+			}
 			const session: RecordingSession = {
 				screenVideoPath,
 				...(webcamVideoPath ? { webcamVideoPath } : {}),
 				...(micAudioPath ? { micAudioPath } : {}),
+				...(systemAudioPath ? { systemAudioPath } : {}),
 				createdAt: recordingId,
 				cursorCaptureMode,
 			};
@@ -4248,6 +4279,7 @@ export function registerIpcHandlers(
 			await registerRecordingMediaLinks(screenVideoPath, {
 				webcamVideoPath,
 				micAudioPath,
+				systemAudioPath,
 				cursorCaptureMode,
 			});
 
@@ -4265,6 +4297,7 @@ export function registerIpcHandlers(
 				// the silence this change exists to end.
 				webcamDropped: Boolean(preferredWebcamPath) && !webcamVideoPath,
 				micAudioPath,
+				...(systemAudioPath ? { systemAudioPath } : {}),
 				message: recovered
 					? "Native Windows recording recovered from a failed stop"
 					: "Native Windows recording session stored successfully",
@@ -5643,6 +5676,7 @@ export function registerIpcHandlers(
 			webcamVideoPath?: string;
 			offsetMs?: number;
 			micAudioPath?: string;
+			systemAudioPath?: string;
 			error?: string;
 		}> => {
 			try {
@@ -5651,7 +5685,7 @@ export function registerIpcHandlers(
 					return { success: false, error: "Video path has not been approved" };
 				}
 				const resolution = await resolveMediaLinksForVideo(normalized);
-				if (!resolution.webcamVideoPath && !resolution.micAudioPath) {
+				if (!resolution.webcamVideoPath && !resolution.micAudioPath && !resolution.systemAudioPath) {
 					return { success: false, error: "No camera attached to this recording" };
 				}
 				return {
@@ -5659,6 +5693,7 @@ export function registerIpcHandlers(
 					...(resolution.webcamVideoPath ? { webcamVideoPath: resolution.webcamVideoPath } : {}),
 					offsetMs: resolution.webcamOffsetMs ?? 0,
 					...(resolution.micAudioPath ? { micAudioPath: resolution.micAudioPath } : {}),
+					...(resolution.systemAudioPath ? { systemAudioPath: resolution.systemAudioPath } : {}),
 				};
 			} catch (err) {
 				return {

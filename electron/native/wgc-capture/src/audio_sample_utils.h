@@ -232,7 +232,8 @@ public:
         double microphoneGain,
         double systemGain,
         OutputCallback output,
-        OutputCallback microphoneOnlyOutput = nullptr);
+        OutputCallback microphoneOnlyOutput = nullptr,
+        OutputCallback systemOnlyOutput = nullptr);
     ~AudioMixer();
 
     AudioMixer(const AudioMixer&) = delete;
@@ -244,6 +245,10 @@ public:
     void stop();
     void pushSystem(const BYTE* data, DWORD byteCount);
     void pushMicrophone(const BYTE* data, DWORD byteCount);
+    /// Length of the mixed track written so far, on the timeline's own clock.
+    /// Meaningful only after stop() (which joins the mixer thread): the stop
+    /// path pads the stems to this, so neither can end short of the picture.
+    int64_t emittedDurationHns() const;
 
 private:
     void append(
@@ -272,6 +277,14 @@ private:
     // Null disables it.
     OutputCallback microphoneOnlyOutput_;
     std::vector<BYTE> microphoneOnlyChunk_;
+    // Fed with the system stream alone, at the mixed track's timestamps, silence
+    // included. This is the one stem an editor can mix against the microphone
+    // without ever hearing the room's copy of the system audio: the mixed track
+    // carries the microphone's pickup of it, delayed by the speaker-to-mic path,
+    // and no amount of balancing removes that duplicate -- only not using that
+    // copy can. Null disables it.
+    OutputCallback systemOnlyOutput_;
+    std::vector<BYTE> systemOnlyChunk_;
     std::mutex mutex_;
     std::condition_variable cv_;
     std::vector<BYTE> systemQueue_;

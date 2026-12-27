@@ -962,7 +962,8 @@ AudioMixer::AudioMixer(
     double microphoneGain,
     double systemGain,
     OutputCallback output,
-    OutputCallback microphoneOnlyOutput)
+    OutputCallback microphoneOnlyOutput,
+    OutputCallback systemOnlyOutput)
     : format_(format),
       systemFormat_(systemFormat),
       microphoneFormat_(microphoneFormat),
@@ -971,7 +972,8 @@ AudioMixer::AudioMixer(
       microphoneGain_(microphoneGain),
       systemGain_(systemGain),
       output_(std::move(output)),
-      microphoneOnlyOutput_(std::move(microphoneOnlyOutput)) {}
+      microphoneOnlyOutput_(std::move(microphoneOnlyOutput)),
+      systemOnlyOutput_(std::move(systemOnlyOutput)) {}
 
 AudioMixer::~AudioMixer() {
     stop();
@@ -1052,6 +1054,11 @@ void AudioMixer::stop() {
     if (thread_.joinable()) {
         thread_.join();
     }
+}
+
+int64_t AudioMixer::emittedDurationHns() const {
+    // Only called after stop(): the mixer thread is joined, so this needs no lock.
+    return static_cast<int64_t>((emittedFrames_ * HnsPerSecond) / format_.sampleRate);
 }
 
 void AudioMixer::pushSystem(const BYTE* data, DWORD byteCount) {
@@ -1231,6 +1238,11 @@ void AudioMixer::mixLoop() {
                 if (microphoneOnlyOutput_ && includeMicrophone_) {
                     microphoneOnlyChunk_.assign(microphoneChunk.begin(), microphoneChunk.end());
                 }
+                // Same deal for the system stream, unity gain: this stem exists to
+                // be the digital copy the microphone's pickup is a worse version of.
+                if (systemOnlyOutput_ && includeSystem_) {
+                    systemOnlyChunk_.assign(systemChunk.begin(), systemChunk.end());
+                }
                 mixedFrames_ = emittedFrames_ + chunkFrames;
             }
 
@@ -1245,6 +1257,13 @@ void AudioMixer::mixLoop() {
                         microphoneOnlyChunk_.data(),
                         static_cast<DWORD>(microphoneOnlyChunk_.size()), timestampHns, durationHns)) {
                     microphoneOnlyOutput_ = nullptr;
+                }
+            }
+            if (systemOnlyOutput_) {
+                if (!systemOnlyOutput_(
+                        systemOnlyChunk_.data(), static_cast<DWORD>(systemOnlyChunk_.size()),
+                        timestampHns, durationHns)) {
+                    systemOnlyOutput_ = nullptr;
                 }
             }
             if (!output_(mixedChunk.data(), static_cast<DWORD>(mixedChunk.size()), timestampHns, durationHns)) {

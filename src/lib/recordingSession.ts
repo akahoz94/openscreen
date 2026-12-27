@@ -8,6 +8,14 @@ export interface ProjectMedia {
 	 */
 	micAudioPath?: string;
 	/**
+	 * The system stream alone, muxed next to the take and only when a microphone
+	 * was recorded too. This is the digital copy of what the speakers played --
+	 * the microphone's own pickup of it is the room-delayed duplicate that makes
+	 * a take sound like it echoes, and no balance can remove that. Mixing this
+	 * file instead of the mixed track is how an export loses the duplicate.
+	 */
+	systemAudioPath?: string;
+	/**
 	 * Milliseconds to shift the webcam asset's playback position relative to
 	 * the screen recording. Negative when the webcam started capturing before
 	 * the screen recording's real start (e.g. the browser MediaRecorder for
@@ -75,6 +83,7 @@ export function normalizeProjectMedia(candidate: unknown): ProjectMedia | null {
 
 	const webcamVideoPath = normalizePath(raw.webcamVideoPath);
 	const micAudioPath = normalizePath(raw.micAudioPath);
+	const systemAudioPath = normalizePath(raw.systemAudioPath);
 	const cursorCaptureMode = normalizeCursorCaptureMode(raw.cursorCaptureMode);
 	const webcamOffsetMs =
 		typeof raw.webcamOffsetMs === "number" && Number.isFinite(raw.webcamOffsetMs)
@@ -85,6 +94,7 @@ export function normalizeProjectMedia(candidate: unknown): ProjectMedia | null {
 		screenVideoPath,
 		...(webcamVideoPath ? { webcamVideoPath } : {}),
 		...(micAudioPath ? { micAudioPath } : {}),
+		...(systemAudioPath ? { systemAudioPath } : {}),
 		...(webcamOffsetMs !== undefined ? { webcamOffsetMs } : {}),
 		...(cursorCaptureMode ? { cursorCaptureMode } : {}),
 	};
