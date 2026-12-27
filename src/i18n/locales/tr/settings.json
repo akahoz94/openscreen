@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "Konuşma varken kıs",
 		"followsSpeed": "Görüntü hızını izle",
 		"defaultLabel": "Ses parçası",
 		"importFailed": "Ses eklenemedi",

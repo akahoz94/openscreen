@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "声が出たら下げる",
 		"followsSpeed": "映像の速度に追従",
 		"defaultLabel": "オーディオトラック",
 		"importFailed": "オーディオを追加できませんでした",

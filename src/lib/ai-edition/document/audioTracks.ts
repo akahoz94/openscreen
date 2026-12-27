@@ -393,7 +393,10 @@ export function patchAudioTrack(
 	doc: AxcutDocument,
 	trackId: string,
 	patch: Partial<
-		Pick<AxcutAudioTrack, "gainDb" | "muted" | "loop" | "fadeInMs" | "fadeOutMs" | "followsSpeed">
+		Pick<
+			AxcutAudioTrack,
+			"gainDb" | "muted" | "loop" | "fadeInMs" | "fadeOutMs" | "followsSpeed" | "ducking"
+		>
 	> & {
 		offsetMs?: number;
 	},
@@ -417,6 +420,8 @@ export function patchAudioTrack(
 				// The switch, not an inferred rule: a stem cut from the recording's own clock
 				// follows the picture's speed regions until the user turns that off.
 				...(patch.followsSpeed === undefined ? {} : { followsSpeed: patch.followsSpeed }),
+				// Same rule for the ducking: the switch is the answer, in both directions.
+				...(patch.ducking === undefined ? {} : { ducking: patch.ducking }),
 				// Fades live on the outer edges; an interior fragment keeps none.
 				...(patch.fadeInMs === undefined ? {} : { fadeInMs: isFirst ? patch.fadeInMs : 0 }),
 				...(patch.fadeOutMs === undefined ? {} : { fadeOutMs: isLast ? patch.fadeOutMs : 0 }),

@@ -827,6 +827,7 @@ fn audio_ducking_default() -> bool {
     true
 }
 
+
 // Written out rather than derived: `Default` on the struct would seed `ducking` as
 // `false`, so a caller that builds a scene in code would silently export unducked
 // while the same scene parsed from JSON ducks. One answer for both paths.
@@ -848,7 +849,7 @@ impl Default for SceneAudio {
 /// `trim_end_sec` window the source file (both source seconds). The renderer
 /// resolves `start_sec` from the track's raw timeline position — equal to it when
 /// the project has no trims/speed, which is the case this first cut mixes exactly.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SceneAudioTrack {
     pub path: String,
@@ -878,6 +879,33 @@ pub struct SceneAudioTrack {
     /// what every imported file was before voiceovers were recorded in the app.
     #[serde(default)]
     pub kind: SceneAudioTrackKind,
+    /// Whether this track makes room while the voice speaks (`mix_external_tracks`). A bed's
+    /// own switch, because whether it steps aside is a property of the bed; a voice never asks.
+    ///
+    /// `#[serde(default = …)]` reads an older payload as "duck", which is what every bed did
+    /// before the switch existed.
+    #[serde(default = "audio_ducking_default")]
+    pub ducking: bool,
+}
+
+// Written out rather than derived, for the reason `SceneAudio` spells out: a derived
+// `Default` would seed `ducking` as `false`, so a track built in code would export
+// unducked while the same track parsed from JSON ducks. One bed, one answer.
+impl Default for SceneAudioTrack {
+    fn default() -> Self {
+        Self {
+            path: String::new(),
+            start_sec: 0.0,
+            gain_db: 0.0,
+            trim_start_sec: 0.0,
+            trim_end_sec: None,
+            playback_rate: None,
+            fade_in_sec: 0.0,
+            fade_out_sec: 0.0,
+            kind: SceneAudioTrackKind::default(),
+            ducking: audio_ducking_default(),
+        }
+    }
 }
 
 /// `AxcutAudioTrack["kind"]` on the app side.

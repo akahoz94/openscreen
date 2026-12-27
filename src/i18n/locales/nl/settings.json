@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "Zakken onder de stem",
 		"followsSpeed": "Volg de snelheid van het beeld",
 		"defaultLabel": "Audiospoor",
 		"importFailed": "Kon de audio niet toevoegen",

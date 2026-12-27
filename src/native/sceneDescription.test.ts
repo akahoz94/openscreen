@@ -1190,52 +1190,37 @@ describe("buildSceneDescription.cropByClip", () => {
 // --- audio -----------------------------------------------------------------
 
 describe("buildSceneDescription.audio", () => {
-	// The editor claims "what you hear is what you export". That only holds while this
-	// payload carries nothing the preview cannot reproduce on the raw source file it
-	// plays — which is a linear gain plus the duck that lowers a bed under the voice,
-	// and nothing else. These tests exist so a future stage with state (a filter, a
-	// compressor), one measured over the assembled programme (a loudness normaliser),
-	// or one expressed in timeline time (a sync offset — this shipped once and was
-	// removed) cannot be added here unnoticed.
+	// The editor claims "what you hear is what you export". That only holds while the
+	// scene's audio carries nothing the preview cannot reproduce on the raw source file
+	// it plays — a linear output gain, and nothing else. The duck is not here: it belongs
+	// to the bed that makes room, so it travels on that track (see the audio-track tests).
+	// These tests exist so a future stage with state (a filter, a compressor), one measured
+	// over the assembled programme (a loudness normaliser), or one expressed in timeline
+	// time (a sync offset — this shipped once and was removed) cannot be added here unseen.
 	it("carries the authored gain through to the native payload", () => {
 		const doc = makeDoc({ legacyEditor: { audioGainDb: 4.5 } });
-		expect(buildSceneDescription(doc).audio).toEqual({ gainDb: 4.5, ducking: true });
+		expect(buildSceneDescription(doc).audio).toEqual({ gainDb: 4.5 });
 	});
 
 	it("defaults to a no-op for a project that predates the control", () => {
-		expect(buildSceneDescription(makeDoc()).audio).toEqual({ gainDb: 0, ducking: true });
+		expect(buildSceneDescription(makeDoc()).audio).toEqual({ gainDb: 0 });
 	});
 
-	it("states the ducking switch even when it is off", () => {
-		// The compositor reads a missing field as "duck", so an off switch that saved
-		// nothing would come back on. It has to travel as an explicit false.
-		const doc = makeDoc({ legacyEditor: { audioDucking: false } });
-		expect(buildSceneDescription(doc).audio).toEqual({ gainDb: 0, ducking: false });
-	});
-
-	it("exposes only the gain and the duck", () => {
+	it("exposes only the gain", () => {
 		// Guards the parity contract itself, not a value: an extra key here means the
 		// export applies something the preview does not.
-		expect(Object.keys(buildSceneDescription(makeDoc()).audio).sort()).toEqual([
-			"ducking",
-			"gainDb",
-		]);
+		expect(Object.keys(buildSceneDescription(makeDoc()).audio).sort()).toEqual(["gainDb"]);
 	});
 
 	it("clamps to the range the slider offers, so the UI can always display it", () => {
 		expect(buildSceneDescription(makeDoc({ legacyEditor: { audioGainDb: -99 } })).audio).toEqual({
 			gainDb: -12,
-			ducking: true,
 		});
 		expect(buildSceneDescription(makeDoc({ legacyEditor: { audioGainDb: 99 } })).audio).toEqual({
 			gainDb: 12,
-			ducking: true,
 		});
 	});
 });
-
-// --- settings mapping ------------------------------------------------------
-
 describe("buildSceneDescription format fill", () => {
 	const doc = (editor: Record<string, unknown>) =>
 		makeDoc({
@@ -3363,5 +3348,44 @@ describe("buildSceneDescription.rotationByClip", () => {
 		});
 		const scene = buildSceneDescription(makeDoc({ assets: [asset], clips: [clip] }));
 		expect(scene.rotationByClip).toEqual([0]);
+	});
+});
+
+describe("buildSceneDescription audio track ducking", () => {
+	const bed = (extra: Record<string, unknown>) =>
+		makeDoc({
+			assets: [makeAsset({ id: "aud", kind: "audio", originalPath: "/music.mp3", durationSec: 30 })],
+			audioTracks: [
+				{
+					id: "trk1",
+					assetId: "aud",
+					kind: "music" as const,
+					startMs: 0,
+					endMs: 10_000,
+					durationSec: 30,
+					offsetMs: 0,
+					gainDb: 0,
+					loop: false,
+					fadeInMs: 0,
+					fadeOutMs: 0,
+					muted: false,
+					label: "",
+					origin: "user" as const,
+					...extra,
+				},
+			],
+		});
+
+	it("says nothing for a bed that makes room, which is what the mixer reads as room", () => {
+		expect(buildSceneDescription(bed({})).audioTracks[0]).not.toHaveProperty("ducking");
+		expect(buildSceneDescription(bed({ ducking: true })).audioTracks[0]).not.toHaveProperty(
+			"ducking",
+		);
+	});
+
+	it("states the off switch, because silence would come back on", () => {
+		// The compositor reads a missing field as "duck", so a bed told to stay put has to
+		// travel as an explicit false or it would duck again on the next export.
+		expect(buildSceneDescription(bed({ ducking: false })).audioTracks[0].ducking).toBe(false);
 	});
 });

@@ -437,3 +437,71 @@ describe("AudioTrackPane reset button", () => {
 		expect(fadeOutSlider).toHaveValue("2500");
 	});
 });
+
+
+describe("AudioTrackPane ducking switch", () => {
+	beforeEach(() => {
+		localStorage.clear();
+	});
+
+	afterEach(() => {
+		localStorage.clear();
+	});
+
+	const bed = (extra: Partial<AxcutAudioTrack> = {}): AxcutAudioTrack => ({
+		id: "audio_track_1",
+		clipId: "clip_1",
+		assetId: "asset_audio_1",
+		trackId: "audio_track_1",
+		startMs: 0,
+		endMs: 4000,
+		durationSec: 10,
+		offsetMs: 0,
+		gainDb: 0,
+		fadeInMs: 0,
+		fadeOutMs: 0,
+		muted: false,
+		loop: false,
+		kind: "music",
+		label: "bg-music.mp3",
+		origin: "user",
+		...extra,
+	});
+
+	const renderPane = (track: AxcutAudioTrack) => {
+		const updateAudioTrack = vi.fn();
+		const tl = {
+			selectedAudioTrackId: track.id,
+			audioTracks: [track],
+			assets: [],
+			updateAudioTrack,
+		} as unknown as TimelineApi;
+		render(
+			<I18nProvider>
+				<AudioTrackPane tl={tl} />
+			</I18nProvider>,
+		);
+		return { updateAudioTrack };
+	};
+
+	it("offers the switch on a bed, where the sound that makes room is", () => {
+		renderPane(bed());
+		expect(screen.getByRole("button", { name: "Make room for the voice" })).toHaveAttribute("aria-pressed", "true");
+	});
+
+	it("shows a bed that was told to stay put as switched off", () => {
+		renderPane(bed({ ducking: false }));
+		expect(screen.getByRole("button", { name: "Make room for the voice" })).not.toHaveAttribute("aria-pressed", "true");
+	});
+
+	it("records the flip so the bed keeps its level", () => {
+		const { updateAudioTrack } = renderPane(bed());
+		fireEvent.click(screen.getByRole("button", { name: "Make room for the voice" }));
+		expect(updateAudioTrack).toHaveBeenCalledWith("audio_track_1", { ducking: false });
+	});
+
+	it("does not offer it on a voice: that is the sound being made room for", () => {
+		renderPane(bed({ kind: "voiceover", label: "take-mic.m4a" }));
+		expect(screen.queryByRole("button", { name: "Make room for the voice" })).toBeNull();
+	});
+});

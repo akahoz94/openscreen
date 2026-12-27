@@ -3485,17 +3485,6 @@ export function AudioPane() {
 					onChange={(v) => void set({ recordingMuted: v })}
 				/>
 			</div>
-			<div className={styles.paneRow}>
-				<span className={styles.label}>{ts("audio.ducking")}</span>
-				<Toggle
-					checked={settings.audioDucking}
-					disabled={!hasDocument}
-					ariaLabel={ts("audio.ducking")}
-					// Off is a real answer, not a bypass: the export mixes every bed at its own
-					// level, and turning it back on re-mixes, so nothing is baked in.
-					onChange={(v) => void set({ audioDucking: v })}
-				/>
-			</div>
 			<button
 				type="button"
 				className={styles.secondaryBtn}
@@ -3680,6 +3669,19 @@ export function AudioTrackPane({ tl, onClose }: { tl: TimelineApi; onClose?: () 
 					onChange={(v) => void tl.updateAudioTrack(track.id, { followsSpeed: v })}
 				/>
 			</div>
+			{/* The bed is the thing that makes room, so the switch lives here, on the bed —
+			    not on the recording's own sound, and not on the voice that is being made room
+			    for. Absent reads as on: every bed edited before this switch ducked. */}
+			{track.kind !== "voiceover" && (
+				<div className={styles.paneRow}>
+					<span className={styles.label}>{ts("audioTrack.ducking")}</span>
+					<Toggle
+						checked={track.ducking !== false}
+						ariaLabel={ts("audioTrack.ducking")}
+						onChange={(v) => void tl.updateAudioTrack(track.id, { ducking: v })}
+					/>
+				</div>
+			)}
 			<button
 				type="button"
 				className={styles.secondaryBtn}

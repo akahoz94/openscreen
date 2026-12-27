@@ -584,12 +584,6 @@ export function VirtualPreview({
 	useEffect(() => {
 		audioGainDbRef.current = settings.audioGainDb;
 	}, [settings.audioGainDb]);
-	// The ducker's switch, read in the rAF the same way the gain is: a ref so flipping it
-	// does not tear the audio routing down, and the next frame hears it.
-	const audioDuckingRef = useRef(settings.audioDucking);
-	useEffect(() => {
-		audioDuckingRef.current = settings.audioDucking;
-	}, [settings.audioDucking]);
 	const audioContextRef = useRef<AudioContext | null>(null);
 	const audioContextCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const audioSourceNodesRef = useRef(new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>());
@@ -1134,26 +1128,23 @@ export function VirtualPreview({
 				speedRegionsRef.current,
 			);
 			// Music ducking, heard live: one reading of the voice per frame (see MUSIC_DUCK).
-			// With the switch off the beds stay at their own level, exactly as the export
-			// leaves them — and the analyser is not even read.
+			// Whether a bed steps aside is that track's own switch, applied where its level is
+			// written further down — the envelope itself is measured either way, since another
+			// bed in the same project may still want it.
 			const duck = musicDuckRef.current;
 			const now = performance.now();
 			const frameSec = Math.min(0.1, Math.max(0, (now - duck.tickAt) / 1000));
 			duck.tickAt = now;
 			const analyser = audioGraphRef.current?.analyser;
-			if (!audioDuckingRef.current) {
-				duck.db = 0;
-			} else {
-				if (analyser && !v.paused) {
-					analyser.getFloatTimeDomainData(duck.reading);
-					let energy = 0;
-					for (const sample of duck.reading) energy += sample * sample;
-					if (10 * Math.log10(energy / duck.reading.length) > MUSIC_DUCK.thresholdDbfs) {
-						duck.voiceAt = now;
-					}
+			if (analyser && !v.paused) {
+				analyser.getFloatTimeDomainData(duck.reading);
+				let energy = 0;
+				for (const sample of duck.reading) energy += sample * sample;
+				if (10 * Math.log10(energy / duck.reading.length) > MUSIC_DUCK.thresholdDbfs) {
+					duck.voiceAt = now;
 				}
-				duck.db = nextMusicDuckDb(duck.db, (now - duck.voiceAt) / 1000, frameSec);
 			}
+			duck.db = nextMusicDuckDb(duck.db, (now - duck.voiceAt) / 1000, frameSec);
 			for (const fragment of audioTracksRef.current) {
 				const el = audioTrackElsRef.current.get(fragment.id);
 				if (!el) continue;
@@ -1255,7 +1246,9 @@ export function VirtualPreview({
 					)?.filePath;
 					trackGainDb += path ? (loudnessGainDbByPathRef.current.get(path) ?? 0) : 0;
 				} else {
-					trackGainDb += duck.db;
+					// Its own switch says whether it makes room for the voice; absent means it
+					// does, which is how every bed edited before the switch behaved.
+					if (track.ducking !== false) trackGainDb += duck.db;
 				}
 				const trackGainNode = audioTrackGainNodesRef.current.get(fragment.id);
 				if (trackGainNode) {

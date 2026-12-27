@@ -1798,7 +1798,14 @@ export function useTimeline() {
 			patch: Partial<
 				Pick<
 					AxcutAudioTrack,
-					"gainDb" | "muted" | "loop" | "fadeInMs" | "fadeOutMs" | "offsetMs" | "followsSpeed"
+					"gainDb"
+					| "muted"
+					| "loop"
+					| "fadeInMs"
+					| "fadeOutMs"
+					| "offsetMs"
+					| "followsSpeed"
+					| "ducking"
 				>
 			>,
 		) => {

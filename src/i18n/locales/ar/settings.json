@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "خفض الصوت عند الكلام",
 		"followsSpeed": "متابعة سرعة الصورة",
 		"defaultLabel": "مسار صوتي",
 		"importFailed": "تعذّر إضافة الصوت",

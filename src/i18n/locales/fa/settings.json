@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "زیر صدا کم شود",
 		"followsSpeed": "پیروی از سرعت تصویر",
 		"defaultLabel": "ترک صوتی",
 		"importFailed": "افزودن صدا ممکن نشد",

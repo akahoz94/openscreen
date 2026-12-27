@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "Bajar bajo la voz",
 		"followsSpeed": "Seguir la velocidad de la imagen",
 		"defaultLabel": "Pista de audio",
 		"importFailed": "No se pudo añadir el audio",

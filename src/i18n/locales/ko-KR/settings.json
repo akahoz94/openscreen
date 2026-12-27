@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "말소리가 나오면 낮추기",
 		"followsSpeed": "화면 속도 따르기",
 		"defaultLabel": "오디오 트랙",
 		"importFailed": "오디오를 추가할 수 없습니다",

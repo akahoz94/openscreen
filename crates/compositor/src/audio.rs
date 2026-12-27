@@ -2145,13 +2145,15 @@ pub fn mix_external_tracks(
         }
     }
     if !music.is_empty() {
-        let duck = if ducking {
+        let duck = if ducking && music.iter().any(|track| track.ducking) {
             duck_curve(reference.as_ref().unwrap_or(&programme))
         } else {
             Vec::new()
         };
         for track in music {
-            overlay_external_track(&mut programme, track, &duck, false);
+            // The bed's own switch: one track can stand aside while another plays through.
+            let curve: &[f32] = if track.ducking { &duck } else { &[] };
+            overlay_external_track(&mut programme, track, curve, false);
         }
     }
     programme
@@ -3815,6 +3817,59 @@ mod tests {
         assert!(
             (dip - expected).abs() < 1e-3,
             "a trimmed voice must still duck: expected {expected}, got {dip}"
+        );
+    }
+
+    #[test]
+    fn a_bed_can_stay_put_while_another_makes_room() {
+        // The switch rides the bed, not the project: a sound effect or a second bed the user
+        // wants constant keeps its level while the music under the voice steps aside.
+        let dir = std::env::temp_dir();
+        let voice_path = dir.join(format!("openscreen-duck-own-voice-{}.wav", std::process::id()));
+        let ducked_path = dir.join(format!("openscreen-duck-own-a-{}.wav", std::process::id()));
+        let still_path = dir.join(format!("openscreen-duck-own-b-{}.wav", std::process::id()));
+        write_wav(&voice_path, &tone_segments(&[(-20.0, 2.0)]));
+        write_wav(&ducked_path, &vec![vec![0.5f32; 96_000]; 2]);
+        write_wav(&still_path, &vec![vec![0.25f32; 96_000]; 2]);
+        let track = |path: &std::path::Path, ducking: bool| SceneAudioTrack {
+            path: path.to_string_lossy().into_owned(),
+            kind: SceneAudioTrackKind::Music,
+            start_sec: 0.0,
+            trim_start_sec: 0.0,
+            trim_end_sec: Some(2.0),
+            ducking,
+            ..Default::default()
+        };
+        let tracks = vec![
+            SceneAudioTrack {
+                path: voice_path.to_string_lossy().into_owned(),
+                kind: SceneAudioTrackKind::Voiceover,
+                start_sec: 0.0,
+                trim_start_sec: 0.0,
+                trim_end_sec: Some(2.0),
+                ..Default::default()
+            },
+            track(&ducked_path, true),
+            track(&still_path, false),
+        ];
+        let silent = vec![vec![0.0f32; 96_000]; 2];
+        let mixed = mix_external_tracks(silent, &tracks, true);
+        for path in [&voice_path, &ducked_path, &still_path] {
+            let _ = std::fs::remove_file(path);
+        }
+        // Under the voice: the ducking bed is down its 10 dB, the other stays at its own level.
+        // Had the second bed ducked too, the sum would be 0.75 × −10 dB ≈ 0.237 instead.
+        let stepped_aside = 0.5 * 10.0f32.powf(DUCK_DEPTH_DB / 20.0);
+        let both_ducked = 0.75 * 10.0f32.powf(DUCK_DEPTH_DB / 20.0);
+        let sample = mixed[0][48_000];
+        assert!(
+            (sample - (0.25 + stepped_aside)).abs() < 1e-3,
+            "the bed told to stay put must keep its level: expected {}, got {sample}",
+            0.25 + stepped_aside
+        );
+        assert!(
+            (sample - both_ducked).abs() > 0.1,
+            "the second bed must not have been pulled down with the first"
         );
     }
 

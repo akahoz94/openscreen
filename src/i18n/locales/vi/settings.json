@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "Giảm khi có tiếng nói",
 		"followsSpeed": "Theo tốc độ hình ảnh",
 		"defaultLabel": "Bản âm thanh",
 		"importFailed": "Không thể thêm âm thanh",

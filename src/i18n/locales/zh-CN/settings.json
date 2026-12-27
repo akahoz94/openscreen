@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "说话时压低这条",
 		"followsSpeed": "跟随画面变速",
 		"defaultLabel": "音频轨道",
 		"importFailed": "无法添加音频",

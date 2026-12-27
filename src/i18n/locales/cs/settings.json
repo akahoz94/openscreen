@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "Ztlumit pod hlasem",
 		"followsSpeed": "Sledovat rychlost obrazu",
 		"defaultLabel": "Zvuková stopa",
 		"importFailed": "Nepodařilo se přidat zvuk",

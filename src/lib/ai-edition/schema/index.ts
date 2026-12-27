@@ -756,6 +756,17 @@ export const audioTrackSchema = endGteStart(
 		 * back on its own straight clock.
 		 */
 		followsSpeed: z.boolean().optional(),
+		/**
+		 * Whether the voice pushes this track down while it speaks.
+		 *
+		 * It lives on the track — the bed is the thing that makes room — not on the
+		 * project: whether the music steps aside is a property of the music. Only a
+		 * bed carries the switch, a voice is the thing being made room for.
+		 *
+		 * ABSENT means on, so an older project keeps the mixing it was edited with,
+		 * and only an explicit `false` says this bed stays where it is.
+		 */
+		ducking: z.boolean().optional(),
 	}),
 	"endMs",
 	"startMs",

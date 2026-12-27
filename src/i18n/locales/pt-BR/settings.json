@@ -269,6 +269,7 @@
 		"medium": "Média"
 	},
 	"audioTrack": {
+		"ducking": "Abaixar sob a voz",
 		"followsSpeed": "Seguir a velocidade da imagem",
 		"defaultLabel": "Faixa de áudio",
 		"importFailed": "Não foi possível adicionar o áudio",

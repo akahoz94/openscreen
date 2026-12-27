@@ -572,8 +572,10 @@ export interface SceneDescription {
 	 */
 	audio: {
 		gainDb: number;
-		/** Lower the beds under the voice. The compositor ducks when this is absent. */
-		ducking: boolean;
+		/** Lower the beds under the voice, as a scene-wide master. The compositor ducks when
+		 *  this is absent, which is what the app now relies on: whether a given bed makes room
+		 *  is that track's own switch, and no project-wide flag is written. */
+		ducking?: boolean;
 	};
 	/**
 	 * Timeline audio tracks (issue #350), mixed over the assembled programme by
@@ -987,6 +989,9 @@ export function buildSceneDescription(
 			fadeInSec: track.fadeInMs / 1000,
 			fadeOutSec: track.fadeOutMs / 1000,
 			kind: track.kind,
+			// Written only when the bed is told to stay put: the mixer reads a missing field
+			// as "make room", which is what every project edited before the switch did.
+			...(track.kind !== "voiceover" && track.ducking === false ? { ducking: false as const } : {}),
 		};
 		// The window the file has left after the offset. Without a probed duration
 		// there is nothing to loop over and nothing to cap the tail with, so the
@@ -1663,9 +1668,9 @@ export function buildSceneDescription(
 		},
 		audio: {
 			gainDb: settings.audioGainDb,
-			// Always written, not only when false: the compositor reads a missing field as
-			// "duck", so the switch has to state its value for the off case to travel.
-			ducking: settings.audioDucking,
+			// No project-wide ducking flag: whether a bed steps aside is that track's own
+			// switch (see `ducking` on each entry). The compositor still reads a missing
+			// scene-level field as "duck", so leaving it out keeps every old export intact.
 		},
 		audioTracks,
 		...(clickSound ? { clickSound } : {}),

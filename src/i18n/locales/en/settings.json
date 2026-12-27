@@ -269,6 +269,7 @@
 		"medium": "1080p"
 	},
 	"audioTrack": {
+		"ducking": "Make room for the voice",
 		"followsSpeed": "Follow picture speed",
 		"defaultLabel": "Audio track",
 		"importFailed": "Could not add audio",
