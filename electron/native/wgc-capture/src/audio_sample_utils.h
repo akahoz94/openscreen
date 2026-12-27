@@ -231,7 +231,8 @@ public:
         bool includeMicrophone,
         double microphoneGain,
         double systemGain,
-        OutputCallback output);
+        OutputCallback output,
+        OutputCallback microphoneOnlyOutput = nullptr);
     ~AudioMixer();
 
     AudioMixer(const AudioMixer&) = delete;
@@ -265,6 +266,12 @@ private:
     double microphoneGain_ = 1.0;
     double systemGain_ = 1.0;
     OutputCallback output_;
+    // Fed with the microphone's contribution to every chunk, at the mixed
+    // track's own timestamps, silence included: the sidecar file stays in
+    // lockstep with the mixed track through leading silence, pauses and gaps.
+    // Null disables it.
+    OutputCallback microphoneOnlyOutput_;
+    std::vector<BYTE> microphoneOnlyChunk_;
     std::mutex mutex_;
     std::condition_variable cv_;
     std::vector<BYTE> systemQueue_;

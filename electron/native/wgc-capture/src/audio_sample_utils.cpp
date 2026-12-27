@@ -961,7 +961,8 @@ AudioMixer::AudioMixer(
     bool includeMicrophone,
     double microphoneGain,
     double systemGain,
-    OutputCallback output)
+    OutputCallback output,
+    OutputCallback microphoneOnlyOutput)
     : format_(format),
       systemFormat_(systemFormat),
       microphoneFormat_(microphoneFormat),
@@ -969,7 +970,8 @@ AudioMixer::AudioMixer(
       includeMicrophone_(includeMicrophone),
       microphoneGain_(microphoneGain),
       systemGain_(systemGain),
-      output_(std::move(output)) {}
+      output_(std::move(output)),
+      microphoneOnlyOutput_(std::move(microphoneOnlyOutput)) {}
 
 AudioMixer::~AudioMixer() {
     stop();
@@ -1223,6 +1225,12 @@ void AudioMixer::mixLoop() {
                     includeSystem_ ? systemChunk.data() : nullptr, systemGain_,
                     includeMicrophone_ ? microphoneChunk.data() : nullptr, microphoneGain_,
                     format_);
+                // The sidecar carries the RAW microphone, before the trim the
+                // mixed track bakes in: that is the point of it — the take keeps
+                // one stream an editor can still rebalance against the other.
+                if (microphoneOnlyOutput_ && includeMicrophone_) {
+                    microphoneOnlyChunk_.assign(microphoneChunk.begin(), microphoneChunk.end());
+                }
                 mixedFrames_ = emittedFrames_ + chunkFrames;
             }
 
@@ -1230,6 +1238,15 @@ void AudioMixer::mixLoop() {
                 static_cast<int64_t>((emittedFrames_ * HnsPerSecond) / format_.sampleRate);
             const int64_t durationHns =
                 static_cast<int64_t>((static_cast<uint64_t>(chunkFrames) * HnsPerSecond) / format_.sampleRate);
+            if (microphoneOnlyOutput_) {
+                // The sidecar failing is a lost convenience, not a lost take: the
+                // mixed track is the product. Disable it and keep recording.
+                if (!microphoneOnlyOutput_(
+                        microphoneOnlyChunk_.data(),
+                        static_cast<DWORD>(microphoneOnlyChunk_.size()), timestampHns, durationHns)) {
+                    microphoneOnlyOutput_ = nullptr;
+                }
+            }
             if (!output_(mixedChunk.data(), static_cast<DWORD>(mixedChunk.size()), timestampHns, durationHns)) {
                 stopRequested_ = true;
                 return false;

@@ -317,3 +317,30 @@ private:
     const char* videoEncoderRuntime_ = kVideoEncoderRuntimeUnknown;
     const char* containerFormat_ = kContainerFormatMp4;
 };
+
+/// AAC sidecar for the microphone alone, muxed into its own MP4 next to the take.
+///
+/// The mixed track bakes the system/mic balance into one stream that no editor
+/// can un-mix; this writer keeps the raw microphone in its own file so the
+/// editor can rebalance it afterwards as an ordinary audio track. It is fed by
+/// AudioMixer's microphone-only output -- the same chunks at the same
+/// timestamps the mixed track gets, silence included -- so the two files stay
+/// in lockstep through leading silence, pauses and gaps. Created only after
+/// MFEncoder::initialize has run (Media Foundation is already started) and
+/// finalized on the stop path like every other encoder.
+class MicSidecarWriter {
+public:
+    MicSidecarWriter() = default;
+    ~MicSidecarWriter();
+    MicSidecarWriter(const MicSidecarWriter&) = delete;
+    MicSidecarWriter& operator=(const MicSidecarWriter&) = delete;
+
+    bool initialize(const std::wstring& outputPath, const AudioInputFormat& format);
+    bool write(const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns);
+    bool finalize();
+
+private:
+    Microsoft::WRL::ComPtr<IMFSinkWriter> sinkWriter_;
+    DWORD streamIndex_ = 0;
+    bool finalized_ = false;
+};

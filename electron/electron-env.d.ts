@@ -405,6 +405,7 @@ interface Window {
 			success: boolean;
 			webcamVideoPath?: string;
 			offsetMs?: number;
+			micAudioPath?: string;
 			error?: string;
 		}>;
 		readBinaryFile: (filePath: string) => Promise<{

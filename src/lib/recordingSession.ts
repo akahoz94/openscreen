@@ -2,6 +2,12 @@ export interface ProjectMedia {
 	screenVideoPath: string;
 	webcamVideoPath?: string;
 	/**
+	 * The raw microphone, muxed alone next to the take. The mixed track baked the
+	 * system/mic balance into one stream; this file lets the editor rebalance the
+	 * microphone as an ordinary audio track after the fact.
+	 */
+	micAudioPath?: string;
+	/**
 	 * Milliseconds to shift the webcam asset's playback position relative to
 	 * the screen recording. Negative when the webcam started capturing before
 	 * the screen recording's real start (e.g. the browser MediaRecorder for
@@ -68,6 +74,7 @@ export function normalizeProjectMedia(candidate: unknown): ProjectMedia | null {
 	}
 
 	const webcamVideoPath = normalizePath(raw.webcamVideoPath);
+	const micAudioPath = normalizePath(raw.micAudioPath);
 	const cursorCaptureMode = normalizeCursorCaptureMode(raw.cursorCaptureMode);
 	const webcamOffsetMs =
 		typeof raw.webcamOffsetMs === "number" && Number.isFinite(raw.webcamOffsetMs)
@@ -77,6 +84,7 @@ export function normalizeProjectMedia(candidate: unknown): ProjectMedia | null {
 	return {
 		screenVideoPath,
 		...(webcamVideoPath ? { webcamVideoPath } : {}),
+		...(micAudioPath ? { micAudioPath } : {}),
 		...(webcamOffsetMs !== undefined ? { webcamOffsetMs } : {}),
 		...(cursorCaptureMode ? { cursorCaptureMode } : {}),
 	};

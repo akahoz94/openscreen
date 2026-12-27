@@ -398,6 +398,7 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-b
 	color: var(--fg);
 }
 
+
 /* The recording marquee: a ring that sweeps the display about to be recorded, between the
    countdown and the first captured frame (`CountdownOverlay.tsx`, `countdown-overlay-marquee`
    in `ipc/handlers.ts`). The window covers the whole display, so the ring traces its edges;
@@ -416,12 +417,6 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-b
 @keyframes recording-marquee-fade {
 	0%,
 	75% {
-/* Keystroke overlay badges (`KeystrokeOverlay.tsx`): dark pills with the key combo,
-   bottom-centre of the recorded display. The fade lives on the element itself, one
-   animation per badge, so the stack never needs transition juggling. */
-@keyframes keystroke-badge-fade {
-	0%,
-	80% {
 		opacity: 1;
 	}
 	100% {
@@ -460,6 +455,21 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-b
 		transparent 360deg
 	);
 	animation: recording-marquee-sweep 1.2s cubic-bezier(0.4, 0, 0.2, 1) 1 both;
+}
+
+/* Keystroke overlay badges (`KeystrokeOverlay.tsx`): dark pills with the key combo,
+   bottom-centre of the recorded display. The fade lives on the element itself, one
+   animation per badge, so the stack never needs transition juggling. */
+@keyframes keystroke-badge-fade {
+	0%,
+	80% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
 .keystroke-badge {
 	display: inline-flex;
 	align-items: center;
@@ -474,3 +484,4 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-b
 	box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
 	animation: keystroke-badge-fade 1.3s ease-out 1 both;
 }
+

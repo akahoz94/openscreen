@@ -59,6 +59,7 @@ struct CaptureConfig {
     std::string microphoneDeviceName;
     double microphoneGain = 1.0;
     double systemGain = 1.0;
+    std::string micSidecarPath;
     std::string webcamDeviceId;
     std::string webcamDeviceName;
     std::string webcamDirectShowClsid;
@@ -594,6 +595,7 @@ bool parseConfig(const std::string& json, CaptureConfig& config) {
     config.microphoneDeviceName = findString(json, "microphoneDeviceName");
     config.microphoneGain = findDouble(json, "microphoneGain", 1.0);
     config.systemGain = findDouble(json, "systemGain", 1.0);
+    config.micSidecarPath = findString(json, "micSidecarPath");
     config.webcamDeviceId = findString(json, "webcamDeviceId");
     config.webcamDeviceName = findString(json, "webcamDeviceName");
     config.webcamDirectShowClsid = findString(json, "webcamDirectShowClsid");
@@ -1414,9 +1416,19 @@ int wmain(int argc, wchar_t* argv[]) {
     };
 
     std::unique_ptr<AudioMixer> audioMixer;
+    MicSidecarWriter micSidecar;
+    std::atomic<bool> micSidecarWarned = false;
     auto startAudioCaptures = [&]() -> bool {
         if (!audioFormat) {
             return true;
+        }
+
+        if (!config.micSidecarPath.empty() && config.captureMic &&
+            !micSidecar.initialize(utf8ToWide(config.micSidecarPath), encoderAudioFormat)) {
+            // A sidecar that cannot start is a lost convenience, not a lost
+            // recording: the take goes on without its separate microphone file.
+            std::cerr << "WARNING: Failed to start the mic sidecar writer; the take "
+                         "records without its separate microphone file" << std::endl;
         }
 
         audioMixer = std::make_unique<AudioMixer>(
@@ -1433,6 +1445,15 @@ int wmain(int argc, wchar_t* argv[]) {
                     control.requestStop();
                     return false;
                 }
+                return true;
+            },
+            [&](const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns) {
+                if (!micSidecar.write(data, byteCount, timestampHns, durationHns) &&
+                    !micSidecarWarned.exchange(true)) {
+                    std::cerr << "WARNING: mic sidecar write failed; continuing without it"
+                              << std::endl;
+                }
+                // Never false: a dead sidecar must not stop the take.
                 return true;
             });
 
@@ -1860,6 +1881,9 @@ int wmain(int argc, wchar_t* argv[]) {
         if (writeSeparateWebcam) {
             std::cout << ",\"webcamPath\":\"" << jsonEscape(config.webcamOutputPath) << "\"";
         }
+        if (!config.micSidecarPath.empty()) {
+            std::cout << ",\"micPath\":\"" << jsonEscape(config.micSidecarPath) << "\"";
+        }
         std::cout << "}" << std::endl;
         std::cout << "Recording stopped. Output path: " << config.outputPath << std::endl;
     }
@@ -1876,6 +1900,12 @@ int wmain(int argc, wchar_t* argv[]) {
             std::cerr << "ERROR: Failed to finalize the webcam recording" << std::endl;
         }
     }
+
+    beginStopStep("mic-sidecar-finalize", shutdownBudgetMs);
+    if (!micSidecar.finalize()) {
+        std::cerr << "ERROR: Failed to finalize the mic sidecar" << std::endl;
+    }
+    logStopStep("mic-sidecar-finalize");
 
     // Releasing the device goes last, after every encoder that might still
     // hold a reference to WgcSession's device has released it via finalize()

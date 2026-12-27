@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { migrateProjectDataToAxcutDocument } from "@/lib/ai-edition/document/migrate";
 import { getEditorSettings } from "@/lib/ai-edition/store/editorSettings";
 import { DEFAULT_CURSOR_THEME_ID } from "@/lib/cursor/cursorThemes";
+import { normalizeProjectMedia } from "@/lib/recordingSession";
 import { DEFAULT_WALLPAPER } from "@/lib/wallpaper";
 import {
 	createProjectData,
@@ -15,6 +16,21 @@ import {
 } from "./projectPersistence";
 
 describe("projectPersistence media compatibility", () => {
+	it("keeps the mic sidecar path and drops an empty one through project media normalization", () => {
+		expect(
+			normalizeProjectMedia({
+				screenVideoPath: "/tmp/screen.mp4",
+				micAudioPath: "/tmp/screen-mic.mp4",
+				webcamVideoPath: " ",
+			}),
+		).toEqual({
+			screenVideoPath: "/tmp/screen.mp4",
+			micAudioPath: "/tmp/screen-mic.mp4",
+		});
+		expect(normalizeProjectMedia({ screenVideoPath: "/tmp/screen.mp4" })).not.toHaveProperty(
+			"micAudioPath",
+		);
+	});
 	it("accepts legacy projects with a single videoPath", () => {
 		const project = {
 			version: 1,

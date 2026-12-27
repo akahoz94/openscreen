@@ -821,6 +821,105 @@ int64_t MFEncoder::nextSampleTime(int64_t timestampHns, int64_t sampleDuration) 
     return sampleTime;
 }
 
+// The same AAC stream the mixed track carries, alone in its own file. The
+// plain sink-writer path (MFCreateSinkWriterFromURL) is all this needs: no
+// video stream, no fragmented sink, one AddStream.
+MicSidecarWriter::~MicSidecarWriter() {
+    // A stop path that skipped finalize() -- a kill, a crash -- still gets this
+    // best effort: an unfinalized MP4 may be unreadable, but releasing the
+    // sink writer cleanly is free and loses nothing over skipping it.
+    finalize();
+}
+
+bool MicSidecarWriter::initialize(const std::wstring& outputPath, const AudioInputFormat& format) {
+    Microsoft::WRL::ComPtr<IMFSinkWriter> writer;
+    HRESULT hr = MFCreateSinkWriterFromURL(outputPath.c_str(), nullptr, nullptr, &writer);
+    if (FAILED(hr)) {
+        std::cerr << "ERROR: MFCreateSinkWriterFromURL(mic sidecar) failed (hr=0x"
+                  << std::hex << hr << std::dec << ")" << std::endl;
+        return false;
+    }
+
+    Microsoft::WRL::ComPtr<IMFMediaType> outputType;
+    if (!buildAacOutputType(format, false, outputType)) {
+        return false;
+    }
+    hr = writer->AddStream(outputType.Get(), &streamIndex_);
+    if (FAILED(hr)) {
+        std::cerr << "ERROR: AddStream(mic sidecar) failed (hr=0x" << std::hex << hr << std::dec << ")"
+                  << std::endl;
+        return false;
+    }
+
+    // The mixer delivers chunks in the encoder format at unity gain: the raw
+    // microphone, so the editor can apply whatever level it wants later.
+    Microsoft::WRL::ComPtr<IMFMediaType> inputType;
+    if (!succeeded(MFCreateMediaType(&inputType), "MFCreateMediaType(mic sidecar input)")) {
+        return false;
+    }
+    inputType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+    inputType->SetGUID(MF_MT_SUBTYPE, format.subtype);
+    setAudioFormat(inputType.Get(), format.channels, format.sampleRate, format.bitsPerSample);
+    inputType->SetUINT32(MF_MT_AUDIO_BLOCK_ALIGNMENT, format.blockAlign);
+    inputType->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, format.avgBytesPerSec);
+    inputType->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT, TRUE);
+    if (!succeeded(writer->SetInputMediaType(streamIndex_, inputType.Get(), nullptr),
+                   "SetInputMediaType(mic sidecar)")) {
+        return false;
+    }
+    if (!succeeded(writer->BeginWriting(), "BeginWriting(mic sidecar)")) {
+        return false;
+    }
+
+    sinkWriter_ = writer;
+    return true;
+}
+
+bool MicSidecarWriter::write(const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns) {
+    if (!sinkWriter_ || finalized_) {
+        return false;
+    }
+    if (!data || byteCount == 0 || durationHns <= 0) {
+        return true;
+    }
+
+    Microsoft::WRL::ComPtr<IMFMediaBuffer> buffer;
+    if (!succeeded(MFCreateMemoryBuffer(byteCount, &buffer), "MFCreateMemoryBuffer(mic sidecar)")) {
+        return false;
+    }
+    BYTE* destination = nullptr;
+    DWORD maxLength = 0;
+    DWORD currentLength = 0;
+    if (!succeeded(buffer->Lock(&destination, &maxLength, &currentLength),
+                   "IMFMediaBuffer::Lock(mic sidecar)")) {
+        return false;
+    }
+    if (maxLength < byteCount) {
+        buffer->Unlock();
+        return false;
+    }
+    std::memcpy(destination, data, byteCount);
+    buffer->Unlock();
+    buffer->SetCurrentLength(byteCount);
+
+    Microsoft::WRL::ComPtr<IMFSample> sample;
+    if (!succeeded(MFCreateSample(&sample), "MFCreateSample(mic sidecar)")) {
+        return false;
+    }
+    sample->AddBuffer(buffer.Get());
+    sample->SetSampleTime(std::max<int64_t>(0, timestampHns));
+    sample->SetSampleDuration(durationHns);
+    return succeeded(sinkWriter_->WriteSample(streamIndex_, sample.Get()), "WriteSample(mic sidecar)");
+}
+
+bool MicSidecarWriter::finalize() {
+    if (finalized_ || !sinkWriter_) {
+        return true;
+    }
+    finalized_ = true;
+    return succeeded(sinkWriter_->Finalize(), "SinkWriter::Finalize(mic sidecar)");
+}
+
 bool MFEncoder::initialize(
     const std::wstring& outputPath,
     int width,
