@@ -51,8 +51,6 @@ afterEach(() => {
 /** Opens a HUD on `platform` (windows.ts decides at import). */
 async function createHudOn(platform: NodeJS.Platform, wayland = false) {
 	vi.stubEnv("HEADLESS", undefined);
-/** Opens a HUD on `platform` (windows.ts decides at import) and presses "Hide recording bar". */
-async function hideHudOn(platform: NodeJS.Platform, wayland = false) {
 	vi.stubEnv("XDG_SESSION_TYPE", wayland ? "wayland" : "x11");
 	vi.stubEnv("WAYLAND_DISPLAY", undefined);
 	Object.defineProperty(process, "platform", { value: platform, configurable: true });
@@ -70,7 +68,6 @@ describe("Hide recording bar", () => {
 	it.each(["x11", "wayland"])("hides rather than minimizes on Linux %s", async (backend) => {
 		const win = await createHudOn("linux", backend === "wayland");
 		electron.handlers.get("hud-overlay-hide")?.();
-		const win = await hideHudOn("linux", backend === "wayland");
 		expect(win.hide).toHaveBeenCalledOnce();
 		expect(win.minimize).not.toHaveBeenCalled();
 	});

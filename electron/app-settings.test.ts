@@ -81,6 +81,8 @@ describe("app settings store", () => {
 		expect(store.getSnapshot().recording.systemAudioGainDb).toBe(0);
 		expect(() => store.setRecordingPreferences({ micGainDb: 24 })).toThrow(TypeError);
 		expect(() => store.setRecordingPreferences({ systemAudioGainDb: -25 })).toThrow(TypeError);
+	});
+
 	// The keystroke overlay installs a keyboard hook that observes every key of a
 	// take. It must default off (including for settings files written before the
 	// preference existed) and be persisted and validated like other toggles.
